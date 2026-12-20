@@ -58,8 +58,9 @@ def count_hypotheses(runs: pd.DataFrame) -> int:
     are the same hypothesis when factor, factor_params, start and end all
     match, so a quick run and a full run of the same config count once.
     """
-    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part A1)
-    raise NotImplementedError("count_hypotheses is not written yet: WORKBENCH_TODO.md part A1")
+    columns = ["factor", "factor_params", "start", "end"]
+    unique = runs.drop_duplicates(subset=columns)
+    return len(unique)
 
 
 def min_shuffles_to_pass(k: int, alpha: float = 0.05) -> int:
