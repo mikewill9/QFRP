@@ -321,6 +321,15 @@ use must *tighten* as features multiply.
    tracker is the count of record; a Bonferroni-style mental discount
    (require t ≳ 3 when tens of variants were tried) is crude but honest.
 
+*Since checkpoint workbench-cp1 (Dec 2026), rules 2 and 7 are enforced by
+tooling for single-factor permutation tests: `scripts/run_experiment.py`
+refuses a config without a written hypothesis, logs every run to the
+committed ledger in `results/experiments/`, and adjusts a full run's
+p-value by k, the number of distinct hypotheses in that ledger. The
+ledger starts from the 55 earlier permutation results, so it undercounts
+what was tried before it existed (LIMITATIONS.md). ML walk-forward runs in
+the notebook are not yet routed through it.*
+
 ### Red flags that a signal is fitted noise
 
 Any of these should stop a promotion to "result":

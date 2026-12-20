@@ -32,6 +32,9 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
+- Workbench CP1: research workbench v1 (runner, ledger, factor registry,
+  parallel shuffles). Part 2 of it is Michael's to write by hand; see
+  "Research Workbench v1" below and WORKBENCH_TODO.md.
 - Checkpoint 11: gradient boosting challenger in the factor research notebook
 - Checkpoint 10: ML combination wiring and general factor research notebook
 - Checkpoint 9: point-in-time universe expansion (roadmap Stage 4)
@@ -44,12 +47,15 @@ Completed checkpoints:
 - Checkpoint 2: research subsystem
 - Checkpoint 1: initial quantlab framework
 
-Latest commit (2026-10-11, branch bp-frontend):
+Latest state (2026-12-19): branch `workbench-cp1`, cut from master at
+6dd5c1d ("Mark wording review done in AI_USAGE"). master, fluke-v3 and
+origin/master were all at 6dd5c1d when the branch was made, and the
+frontend (`app/ui/`) is on master. The workbench Part 1 checkpoint is
+commit 782a846; use `git log` for anything after it.
 
-d60a872 README: add app launch steps
-
-Work after Checkpoint 11 is described in the "Post-Checkpoint 11" and
-"Congressional App Challenge scope" sections below.
+Work after Checkpoint 11 is described in the "Post-Checkpoint 11",
+"Research Workbench v1" and "Congressional App Challenge scope" sections
+below.
 
 Between checkpoints 9 and 10 a research-experiments commit (b067be5)
 ran factor testing on US_LARGE_CAP_149 (real Yahoo data) in
@@ -70,8 +76,14 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (561 tests), `ruff check src tests examples`, `mypy`
-  (`ruff check app scripts` is also clean; mypy covers 70 source files)
+- Validate with: `python -m pytest` (677 passed and 3 expected failures
+  as of workbench-cp1; the 3 xfails are the example tests for Michael's
+  Part 2 stubs and disappear as he writes them), `ruff check src scripts`,
+  `mypy` (74 source files). `ruff check tests` reports 5 findings in
+  tests/test_batch.py and tests/test_claims.py that predate workbench-cp1.
+- One test, `test_real_cache_reproduces_shipped_result`, needs the real
+  2004-2024 price cache at `~/.quantlab/cache_2004_2024` and skips itself
+  on a machine without it. Everything else is offline and synthetic.
 - The test suite, the examples and the app's data layer all run offline;
   no downloads needed. Tests use the synthetic market, and `app/api.py`
   only reads the JSON files committed in `results/permutations/`.
@@ -90,7 +102,8 @@ Do not rely on previous chat history.
   because Yahoo re-adjusts historical prices over time.
 - Machine-local and gitignored: `outputs/permutations/` (the runner's
   raw output, all 55 configs) and `results/permutations_hp/` (the
-  20,000-shuffle rerun). Only `results/permutations/` is tracked.
+  20,000-shuffle rerun). Tracked under `results/`: `results/permutations/`
+  (the app's 50 files) and `results/experiments/` (the experiment ledger).
 
 
 # Completed Work
@@ -755,13 +768,214 @@ to match ("hand-written", "Claude Code", "drafted with Claude chat").
 Any AI session that changes code must keep this accurate: update
 AI_USAGE.md in the same change, and do not rewrite the three
 hand-written functions or their tests without Michael asking for it,
-because that would make the disclosure untrue.
+because that would make the disclosure untrue. The same applies to the
+workbench Part 2 items (see "Research Workbench v1"): they are stubs for
+Michael to write, and an AI session must not fill them in.
+
+
+## Research Workbench v1 (checkpoint workbench-cp1)
+
+Completed (Part 1, Claude Code): one command takes a small config file,
+runs the backtest plus the permutation test, and logs the run
+permanently. Michael is the only user and there is no web UI. Nothing in
+`app/`, nothing in `results/permutations/` and no existing p-value was
+changed.
+
+```
+QUANTLAB_CACHE_DIR=~/.quantlab/cache_2004_2024 \
+    python scripts/run_experiment.py experiments/my_idea.toml
+python scripts/show_ledger.py
+```
+
+Why it exists: a result that passes after many tries is weaker evidence
+than one that passes on the first, and the correction (Bonferroni, k)
+needs an honest count of what was tried. Before this checkpoint that
+count lived in memory and in the app's per-session counter. Now every
+run is written to a ledger that is committed to git.
+
+### Shared shuffle code (src/quantlab/backtest/permutation.py)
+
+`rebalance_dates`, `shuffle_zscores`, `config_entropy`, the cache check
+and `load_warm_dataset` moved here from scripts/run_permutations.py,
+together with `PERIODS`, `DATA_END`, `COST_MULTIPLIERS` and
+`DEFAULT_BASE_SEED`. The script imports them, so `app/api.py` (which
+reads `PERIODS` off the script module) is untouched.
+
+- Location follows the layering rule: the code imports
+  `backtest.pipeline` and `backtest.strategy`, and `analytics` may depend
+  only on core, so it could not sit beside the hand-written functions.
+- The cache check now raises `CacheIncompleteError` (new, in
+  exceptions.py) instead of calling `sys.exit`; each script turns it
+  into its own message.
+- `null_distribution(zscores, ds, entropy, n, workers=1)` runs the N
+  shuffled gross backtests, optionally across worker processes.
+  **Shuffle i always uses child seed i**, and each result is stored at
+  index i, so the output is identical for any worker count and the first
+  m shuffles of a bigger run equal an m-shuffle run.
+- `run_permutations.py` behaves as before, with one addition: when it
+  has a single config to run, that config's shuffles are spread over
+  `--workers` processes. Several configs still run one process per config
+  with serial shuffles (a pool worker cannot start its own pool).
+
+Proof that no number moved (tests/test_backtest_permutation.py):
+
+- Golden test: `run_config` output on the synthetic market was recorded
+  from the script as it stood at 6dd5c1d, before the move, for two
+  factors (p-value, gross Sharpe, all 8 null Sharpes, cost Sharpes,
+  turnover, drawdown, seed entropy). The refactored script reproduces it,
+  with 1 and with 2 shuffle workers.
+- Real data, run once by hand on 2026-12-19: `run_permutations.py --n
+  2000 --config st_reversal:2020_2024` wrote a JSON identical to the
+  shipped file in every field except provenance (all 2,000 null Sharpes
+  bit for bit).
+- A test repeats a 20-shuffle version of that check whenever the real
+  cache is present.
+
+### Runner (src/quantlab/backtest/workbench.py, scripts/run_experiment.py)
+
+The script is a thin wrapper; the logic is `run_experiment(config,
+dataset, tracker, ...)`, which takes the dataset as an argument so tests
+use the synthetic source.
+
+- Config: TOML read with the standard library's `tomllib`. Fields:
+  `name`, `factor`, `period` OR `start` + `end`, `mode`, `hypothesis`.
+  Unknown fields raise (a typo cannot be silently ignored).
+  `experiments/TEMPLATE.toml` is the starting point.
+- **A hypothesis is required.** A missing or blank one refuses the run,
+  before the cache is even checked.
+- `mode = "quick"` is 200 shuffles and prints
+  `SCREEN ONLY, cannot confirm`. It never prints a PASS, whatever its
+  p-value. `mode = "full"` is 2,000 shuffles and is the only mode that
+  can give a verdict.
+- The significance test is gross vs gross, exactly as in
+  run_permutations.py. Sharpe at 1x/2x/3x costs is reported beside it.
+- Full-run verdict: Bonferroni-adjusted p with k = the number of
+  distinct hypotheses in the ledger including this run; PASS below 0.05,
+  FAIL above 0.20, INCONCLUSIVE between (the app's bands; a test keeps
+  them equal). While `count_hypotheses` is still a stub a full run prints
+  `NO VERDICT`.
+- It warns, before the long part starts and again in the report, when
+  the shuffle count can never reach significance at the current k.
+- Seeds: a full run uses the same recipe as run_permutations.py, so a
+  full run of a shipped (factor, period) reproduces its shipped p-value.
+  Verified on 2026-12-19 for st_reversal 2020_2024 (p = 0.05797..., all
+  2,000 null Sharpes identical). A quick run draws from a separate seed
+  stream, so the confirming run is checked against shuffles the screen
+  never saw.
+- It never downloads. If the cache is incomplete the script prints the
+  exact command to rerun with `QUANTLAB_CACHE_DIR` set (PowerShell syntax
+  on Windows) and says whether `~/.quantlab/cache_2004_2024` exists on
+  that machine.
+- Refused before anything is logged: an unknown factor, a window that
+  runs outside the available prices, and a window that starts before the
+  factor has `min_history` bars behind it.
+
+Measured on the Mac (18 cores, 16 workers), st_reversal 2020_2024, into
+a scratch ledger: quick 10.0 s, full 62.7 s, both including the 0.5 s
+data load. The same config took 1,045 s when it was first run serially.
+
+### Ledger (results/experiments/)
+
+Every run goes through the existing `ExperimentTracker`, rooted inside
+the repo, with a `.gitignore` exception so it is committed. Michael works
+on two machines and k has to follow him. Each run is one small
+`manifest.json` in its own folder, so two machines never edit the same
+file.
+
+- Logged: the config, the hypothesis, mode, `n_shuffles`, the factor's
+  parameters, base seed, raw p, gross Sharpe, Sharpe at 1x/2x/3x,
+  shuffles dropped as NaN, git commit, dirty-tree flag, universe size
+  and runtime.
+- The dirty flag ignores `results/experiments/` itself; otherwise every
+  run after the first would be flagged.
+- A run that crashes after its backtests start is kept with status
+  `failed` and is not counted toward k.
+- Two runs are the same hypothesis when `factor`, `factor_params`,
+  `start` and `end` all match. Parameters are part of the identity
+  because re-tuning a window under the same name is a new hypothesis.
+- **History imported: 55 entries.** The 50 files in
+  `results/permutations/` plus the 5 `roll_spread` files found in
+  `outputs/permutations/` on the Mac, by
+  `scripts/import_permutation_history.py` (safe to rerun; it skips what
+  is already there). Each carries its original commit, timestamp and
+  runtime, and the hypothesis text "(not recorded: run before the ledger
+  existed)". The 20,000-shuffle reruns are not imported.
+- `scripts/show_ledger.py` prints the table (`--hypothesis` adds the
+  text, `--all` includes failed runs) and k.
+- The ledger undercounts k: research from before it existed was not all
+  recorded (LIMITATIONS.md, "Research ledger").
+
+### Factor registry (src/quantlab/research/factors/registry.py)
+
+`register_factor(name, builder)`, `build_factor(name)`,
+`registered_factors()`. A new factor registers itself at the bottom of
+its own file and is imported in `research/factors/__init__.py`; the
+runner needs no edit.
+
+- `PRICE_FACTOR_BUILDERS` is unchanged: the same 11 names and
+  parameters, pinned by a test. `backtest/pipeline.py` registers those 11
+  under their existing names.
+- Registering a factor does NOT add it to `PRICE_FACTOR_BUILDERS`, so the
+  app menu and the 55-config grid stay as they are.
+
+### Part 2: hand-written by Michael (not done yet)
+
+Left as stubs marked `>>> MICHAEL` that raise `NotImplementedError`,
+each with one xfail(strict) example test. WORKBENCH_TODO.md explains
+each one (what it must do, why, a worked example, what to look up, the
+likely mistake, Python reminders, questions).
+
+- A. `count_hypotheses(runs)` and `min_shuffles_to_pass(k, alpha=0.05)`
+  in `src/quantlab/analytics/significance.py`.
+- B. One factor class in `src/quantlab/research/factors/` (default:
+  `FiftyTwoWeekHigh` in `high_52w.py`, registered as `high_52w`).
+- C. His first experiment config in `experiments/`, hypothesis included,
+  committed before it is run.
+
+**Do not write these bodies, even partially.** If Michael is stuck, give
+one hint at a time. When he finishes, AI_USAGE.md moves them from
+"stubs, not yet written" to "Hand-written (Michael)".
+
+Tests added: 91 passing plus the 3 xfails (677 passed, 3 xfailed in
+total) across tests/test_backtest_permutation.py,
+tests/test_backtest_workbench.py, tests/test_research_registry.py,
+tests/test_significance_workbench.py and tests/test_factor_high_52w.py.
+
+Known limits and things deliberately left out:
+
+- Full mode is fixed at 2,000 shuffles. Once k is large enough that
+  2,000 can no longer pass, the runner warns on every full run; a
+  higher-precision mode is the natural next step then.
+- Only the configuration (factor, parameters, dates) defines a
+  hypothesis. Changing a constant in `pipeline.py` and rerunning would
+  not raise k; the logged commit is the only trace.
+- The null Sharpes of a workbench run are not stored (they are
+  reproducible from the logged seed and commit).
+- ML walk-forward runs in the notebook do not go through the ledger.
 
 
 # Current Development Stage
 
-The current focus is the QFRP web app, the team's entry for the
-Congressional App Challenge. This replaces "no active checkpoint".
+The current focus is the research workbench (checkpoint workbench-cp1).
+Part 1 is built and described in "Research Workbench v1" above. What
+remains is Part 2, which Michael writes by hand: follow WORKBENCH_TODO.md
+in the order A, B, C.
+
+Rules for this stage:
+
+- Do not change `app/`, `results/permutations/`, any existing p-value,
+  or the entries of `PRICE_FACTOR_BUILDERS` without Michael asking.
+- Every run of `scripts/run_experiment.py` on real data adds a ledger
+  entry and raises k for everything after it. Do not run it to try
+  something out. For timing or debugging, call `run_experiment` with an
+  `ExperimentTracker` rooted in a scratch directory.
+- Commit new folders under `results/experiments/` so the ledger reaches
+  the other machine.
+
+The Congressional App Challenge entry is no longer the active focus (its
+deadline was Oct 26, 2026). The section below is kept as the record of
+what the app is and what was in scope for it. Some of its open items are
+out of date: the frontend is on master now.
 
 ## Congressional App Challenge scope
 
@@ -857,6 +1071,8 @@ When continuing:
 - docs/architecture.md
 - existing tests
 - for anything touching the app: CONTRACT.md, LIMITATIONS.md, AI_USAGE.md
+- for anything touching the workbench: WORKBENCH_TODO.md, LIMITATIONS.md,
+  AI_USAGE.md
 
 3. Do not redesign the architecture without a strong reason.
 
