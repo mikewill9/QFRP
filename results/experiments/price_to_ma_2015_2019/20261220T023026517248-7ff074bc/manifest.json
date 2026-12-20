@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2019-12-31",
+    "factor": "price_to_ma",
+    "factor_params": "{\"min_history\": 21, \"window\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "price_to_ma_2015_2019",
+    "original_created_utc": "2026-09-27T20:54:24+00:00",
+    "period": "2015_2019",
+    "source": "import",
+    "source_file": "results/permutations/price_to_ma_2015_2019.json",
+    "start": "2015-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.517248+00:00",
+  "experiment": "price_to_ma_2015_2019",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.0034982508745627187,
+    "seconds": 1010.3,
+    "sharpe_1x": 0.9740882735385539,
+    "sharpe_2x": 0.8164271487639249,
+    "sharpe_3x": 0.6578205704879957,
+    "sharpe_gross": 1.1360149945239877
+  },
+  "run_id": "20261220T023026517248-7ff074bc",
+  "status": "completed"
+}

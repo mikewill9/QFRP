@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2009-12-31",
+    "factor": "price_to_ma",
+    "factor_params": "{\"min_history\": 21, \"window\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "price_to_ma_2005_2009",
+    "original_created_utc": "2026-09-27T20:53:13+00:00",
+    "period": "2005_2009",
+    "source": "import",
+    "source_file": "results/permutations/price_to_ma_2005_2009.json",
+    "start": "2005-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.513630+00:00",
+  "experiment": "price_to_ma_2005_2009",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.2283858070964518,
+    "seconds": 946.4,
+    "sharpe_1x": 0.015763206742723024,
+    "sharpe_2x": -0.2615684611908198,
+    "sharpe_3x": -0.5319735037515624,
+    "sharpe_gross": 0.30657574251793934
+  },
+  "run_id": "20261220T023026513630-f092be38",
+  "status": "completed"
+}

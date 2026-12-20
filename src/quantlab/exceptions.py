@@ -10,6 +10,7 @@ from __future__ import annotations
 __all__ = [
     "BacktestError",
     "CacheError",
+    "CacheIncompleteError",
     "ConfigError",
     "DataError",
     "DataValidationError",
@@ -39,6 +40,27 @@ class DataValidationError(DataError):
 
 class CacheError(DataError):
     """Local cache is corrupt or could not be read/written."""
+
+
+class CacheIncompleteError(DataError):
+    """The local price cache does not cover the requested window.
+
+    Raised by code that refuses to download (the permutation runner and the
+    research workbench): stitching fresh vendor prices onto an old cache
+    mixes dividend-adjustment bases and creates fake jumps at the seam.
+    """
+
+    def __init__(
+        self, cache_dir: object, start: str, end: str, missing: list[str]
+    ) -> None:
+        self.cache_dir = cache_dir
+        self.start = start
+        self.end = end
+        self.missing = list(missing)
+        super().__init__(
+            f"price cache {cache_dir} does not cover {start}..{end} "
+            f"for {len(self.missing)} ticker(s) (e.g. {self.missing[:5]})"
+        )
 
 
 class BacktestError(QuantLabError):

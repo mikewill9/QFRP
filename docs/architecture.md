@@ -123,7 +123,19 @@ Rules:
 - `experiments` module: `ExperimentTracker(root)` with
   `start_run(name, config) -> Run`; `Run.log_metrics(dict)`,
   `Run.log_frame(name, df)`, `Run.finish()`; content-addressed run ids;
-  `tracker.runs()`, `tracker.compare(metric)`.
+  `tracker.runs()`, `tracker.compare(metric)`. The research workbench
+  (§4.3) uses it with `root = results/experiments/` inside the repo.
+- Factor registry (`research.factors.registry`):
+  `register_factor(name, builder)` (a builder takes no arguments and
+  returns a fresh `Factor`, so one name is one exact configuration),
+  `build_factor(name) -> Factor`, `registered_factors() -> list[str]`.
+  Duplicate, malformed and unknown names raise `ConfigError`. A factor
+  file registers itself at import, so it must be imported in
+  `research/factors/__init__.py`. The 11 standard price factors are
+  registered by `backtest.pipeline` from `PRICE_FACTOR_BUILDERS`; a newly
+  registered factor is NOT added to that dict.
+- `research.factors.high_52w.FiftyTwoWeekHigh(window)`: registered as
+  `high_52w`. A stub until Michael writes it (WORKBENCH_TODO.md part B).
 
 ### 4.3 backtest (complete)
 
@@ -154,6 +166,54 @@ Rules:
   (winsorize + z-score), `make_execution(cost_multiplier)` (scales spread
   and commission, not impact), and `run_ls_backtest(signal, ds,
   cost_multiplier=1.0)`. Lives in `backtest` because it imports `research`.
+  It also registers the 11 catalog factors by name (§4.2 registry).
+- Permutation test machinery (`permutation.py`), shared by
+  `scripts/run_permutations.py` and the workbench: `PERIODS`, `DATA_END`,
+  `COST_MULTIPLIERS`, `DEFAULT_BASE_SEED`; `rebalance_dates(zscores)` (read
+  off `signal_to_weights`' own output); `shuffle_zscores(zscores, dates,
+  rng)`; `config_entropy(base_seed, factor, period)` (SHA-256 based, stable
+  across processes and machines); `null_distribution(zscores, ds, entropy,
+  n, *, workers=1) -> (sharpes, turnover)`, the N shuffled gross backtests;
+  `check_cache_complete(...)` (raises `CacheIncompleteError`) and
+  `load_warm_dataset()`. **Shuffle `i` always uses child seed `i`** of
+  `SeedSequence(entropy)`, so results are identical for any `workers` and
+  the first m shuffles of a larger run equal an m-shuffle run. Lives in
+  `backtest` because it imports `backtest.pipeline`/`strategy`, and
+  `analytics` may depend only on core.
+- Research workbench (`workbench.py`; wrapper `scripts/run_experiment.py`):
+  `load_config(path)` / `parse_config(mapping) -> ExperimentConfig` reads a
+  TOML config with fields `name`, `factor`, `period` OR `start`+`end`,
+  `mode` (`"quick"` = 200 shuffles, `"full"` = 2000) and `hypothesis`
+  (required; a blank one is refused). `run_experiment(config, dataset,
+  tracker, *, workers, base_seed, repo_dir, echo) -> ExperimentResult`
+  takes the dataset as an argument (tests inject the synthetic market; the
+  script loads the real cache and never downloads), computes the factor on
+  the full history and trims to the window, runs the real backtest gross
+  and at 1x/2x/3x costs, runs the shuffles gross, and logs the run through
+  `ExperimentTracker`. Conventions:
+  - significance is gross vs gross, identical to `run_permutations.py`;
+  - a quick run reports `SCREEN ONLY, cannot confirm` and never a PASS;
+  - a full run's verdict uses the Bonferroni-adjusted p with
+    k = `count_hypotheses(ledger + this run)` and the app's bands
+    (`PASS_BELOW` 0.05, `FAIL_ABOVE` 0.20); while `count_hypotheses` is a
+    stub the result is `NO VERDICT`;
+  - it warns when `n_shuffles < min_shuffles_to_pass(k)`;
+  - a full run seeds exactly as `run_permutations.py` does (so it
+    reproduces a shipped config's p-value); a quick run uses a separate
+    seed stream;
+  - unknown factor, a window outside the data, or too little warm-up for
+    the factor's `min_history` raise `ConfigError` before anything is
+    logged; a run that crashes after starting is logged as `failed`.
+- Ledger (same module): `ledger_frame(tracker)` (one row per completed
+  run, columns `LEDGER_COLUMNS`), `format_ledger(frame)`,
+  `import_permutation_results(tracker, paths, repo_dir=...)` (idempotent
+  import of `run_permutations.py` JSONs as history), `git_state(repo_dir,
+  exclude)` (commit and dirty flag; the ledger directory is excluded from
+  the dirty check). Logged per run: the config, the hypothesis, mode,
+  `n_shuffles`, factor parameters, base seed, git commit, dirty flag, raw
+  p, gross Sharpe, Sharpe at 1x/2x/3x, shuffles dropped and runtime. Two
+  runs are the same hypothesis when `factor`, `factor_params`, `start` and
+  `end` match. The ledger root is `results/experiments/`, tracked in git.
 
 ### 4.4 portfolio (complete)
 
@@ -258,6 +318,14 @@ Rules:
 
 ### 4.7 analytics (complete)
 
+- `significance.py` (hand-written by Michael; see AI_USAGE.md before
+  editing): `permute_within_date(zscores, rng)`,
+  `permutation_pvalue(real_sharpe, null_sharpes) -> (p, n_dropped)` with
+  p = (count + 1) / (n + 1), `bonferroni_adjust(p, k)`. For the workbench:
+  `count_hypotheses(runs) -> int` (distinct hypotheses in a ledger frame)
+  and `min_shuffles_to_pass(k, alpha=0.05) -> int` (smallest n with
+  k / (n + 1) < alpha); both are stubs until Michael writes them
+  (WORKBENCH_TODO.md part A).
 - `performance.py`: `periods_per_year(index)`, `cagr`, `annualized_vol`,
   `sharpe_ratio(rf)`, `sortino_ratio`, `calmar_ratio`, `hit_rate`,
   `skewness`, `kurtosis`, `turnover(weights)`,
@@ -386,6 +454,9 @@ All framework exceptions derive from `QuantLabError` (see
 `quantlab/exceptions.py`). Subsystems raise the narrowest type that applies;
 user-facing messages state what failed and the first concrete offending
 values. Cache corruption degrades to refetching, never to a crash.
+The permutation runner and the workbench are the exception to refetching:
+they raise `CacheIncompleteError` rather than download, because stitching
+fresh vendor prices onto an old cache mixes adjustment bases.
 
 ## 6. Configuration and reproducibility
 
@@ -406,6 +477,9 @@ values. Cache corruption degrades to refetching, never to a crash.
   supplying an estimates panel — no framework changes required.
 - New factor: subclass `Factor`, implement `compute`; it immediately works
   with signal pipelines, evaluation, experiments, and the ML panel builder.
+  To run it through the workbench, call `register_factor("name", builder)`
+  at the bottom of its file and import the file in
+  `research/factors/__init__.py`. No change to the runner is needed.
 - New optimizer: implement `Optimizer.weights`; it plugs into
   `VolatilityTargeting`, rebalance policies, and backtest strategies.
 - New cost model: subclass `SlippageModel`/`CommissionModel`; the execution

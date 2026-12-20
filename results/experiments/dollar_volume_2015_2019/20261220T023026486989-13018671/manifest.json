@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2019-12-31",
+    "factor": "dollar_volume",
+    "factor_params": "{\"min_history\": 21, \"window\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "dollar_volume_2015_2019",
+    "original_created_utc": "2026-09-27T21:06:39+00:00",
+    "period": "2015_2019",
+    "source": "import",
+    "source_file": "results/permutations/dollar_volume_2015_2019.json",
+    "start": "2015-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.486989+00:00",
+  "experiment": "dollar_volume_2015_2019",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.7486256871564217,
+    "seconds": 759.6,
+    "sharpe_1x": -0.345355760446516,
+    "sharpe_2x": -0.39692797381390654,
+    "sharpe_3x": -0.44810266938702187,
+    "sharpe_gross": -0.2933221255455888
+  },
+  "run_id": "20261220T023026486989-13018671",
+  "status": "completed"
+}

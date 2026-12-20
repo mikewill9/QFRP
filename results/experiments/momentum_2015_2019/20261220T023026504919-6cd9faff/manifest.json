@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2019-12-31",
+    "factor": "momentum",
+    "factor_params": "{\"lookback\": 252, \"min_history\": 253, \"skip\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "momentum_2015_2019",
+    "original_created_utc": "2026-09-27T20:23:39+00:00",
+    "period": "2015_2019",
+    "source": "import",
+    "source_file": "results/permutations/momentum_2015_2019.json",
+    "start": "2015-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.504919+00:00",
+  "experiment": "momentum_2015_2019",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.2783608195902049,
+    "seconds": 1020.2,
+    "sharpe_1x": 0.21251570078300144,
+    "sharpe_2x": 0.17613812409670454,
+    "sharpe_3x": 0.13841505511188962,
+    "sharpe_gross": 0.25068817689130357
+  },
+  "run_id": "20261220T023026504919-6cd9faff",
+  "status": "completed"
+}

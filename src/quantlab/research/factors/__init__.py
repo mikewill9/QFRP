@@ -13,6 +13,7 @@ from quantlab.research.factors.fundamental import (
     ReturnOnEquity,
     RevenueGrowth,
 )
+from quantlab.research.factors.high_52w import FiftyTwoWeekHigh
 from quantlab.research.factors.liquidity import (
     AmihudIlliquidity,
     DollarVolume,
@@ -23,6 +24,11 @@ from quantlab.research.factors.mean_reversion import (
     ShortTermReversal,
 )
 from quantlab.research.factors.momentum import Momentum, TimeSeriesMomentum
+from quantlab.research.factors.registry import (
+    build_factor,
+    register_factor,
+    registered_factors,
+)
 from quantlab.research.factors.statistical import MarketBeta, PCAResidualReversal
 from quantlab.research.factors.volatility import EWMAVolatility, RealizedVolatility
 
@@ -37,6 +43,7 @@ __all__ = [
     "EstimateRevision",
     "FCFYield",
     "Factor",
+    "FiftyTwoWeekHigh",
     "FundamentalFactor",
     "GrossMarginStability",
     "MarketBeta",
@@ -49,4 +56,7 @@ __all__ = [
     "RollSpread",
     "ShortTermReversal",
     "TimeSeriesMomentum",
+    "build_factor",
+    "register_factor",
+    "registered_factors",
 ]

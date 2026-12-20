@@ -49,8 +49,14 @@ separate directory with an independent seed), repeat --config:
 Output: one JSON per config in outputs/permutations/{factor}_{period}.json.
 Configs whose JSON already exists are skipped, so an interrupted run can
 simply be restarted (an existing JSON made with a different N or base seed
-stops the run instead of being silently reused). Configs run in parallel,
-leaving 2 cores free.
+stops the run instead of being silently reused). Several configs run in
+parallel, one process per config, leaving 2 cores free. A single config
+(one --config, or one left to do) spreads its shuffles over those worker
+processes instead; the numbers are identical either way.
+
+The shuffle code itself (rebalance_dates, shuffle_zscores, config_entropy,
+null_distribution, the cache check) lives in quantlab.backtest.permutation,
+shared with the research workbench (scripts/run_experiment.py).
 
 Seeds: each config gets its own SeedSequence built from (base_seed, a
 stable hash of factor|period), so configs never share random draws and
@@ -63,7 +69,6 @@ caps, survivors only.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import multiprocessing as mp
@@ -78,7 +83,17 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from quantlab.analytics.significance import permutation_pvalue, permute_within_date
+from quantlab.analytics.significance import permutation_pvalue
+from quantlab.backtest.permutation import (
+    COST_MULTIPLIERS,
+    DEFAULT_BASE_SEED,
+    PERIODS,
+    check_cache_complete,
+    config_entropy,
+    load_warm_dataset,
+    null_distribution,
+    rebalance_dates,
+)
 from quantlab.backtest.pipeline import (
     COMMISSION_MINIMUM,
     COMMISSION_RATE,
@@ -95,23 +110,15 @@ from quantlab.backtest.pipeline import (
     normalization,
     run_ls_backtest,
 )
-from quantlab.backtest.strategy import signal_to_weights
 from quantlab.config import get_settings
-from quantlab.data import CachedSource, DataValidator, MarketDataset, YahooFinanceSource
+from quantlab.data import MarketDataset
+from quantlab.exceptions import CacheIncompleteError
 
 # ---------------------------------------------------------------------------
 # Settings
 # ---------------------------------------------------------------------------
-DATA_END = "2024-12-31"
-PERIODS: dict[str, tuple[str, str]] = {
-    "2005_2024": ("2005-01-01", "2024-12-31"),
-    "2005_2009": ("2005-01-01", "2009-12-31"),
-    "2010_2014": ("2010-01-01", "2014-12-31"),
-    "2015_2019": ("2015-01-01", "2019-12-31"),
-    "2020_2024": ("2020-01-01", "2024-12-31"),
-}
-COST_MULTIPLIERS = (1.0, 2.0, 3.0)
-DEFAULT_BASE_SEED = 20260927
+# DATA_END, PERIODS, COST_MULTIPLIERS and DEFAULT_BASE_SEED are imported from
+# quantlab.backtest.permutation (app/api.py reads PERIODS from this module).
 DEFAULT_N = 1000
 DEFAULT_OUT_DIR = Path(__file__).resolve().parent.parent / "outputs" / "permutations"
 
@@ -123,33 +130,6 @@ _WARM: MarketDataset | None = None
 # ---------------------------------------------------------------------------
 # Data
 # ---------------------------------------------------------------------------
-def check_cache_complete() -> None:
-    """Refuse to run if any ticker's cached range doesn't cover the data window.
-
-    A partial cache would make CachedSource download the gap and stitch it
-    onto older prices with a different adjustment basis.
-    """
-    source = CachedSource(YahooFinanceSource())
-    start, end = pd.Timestamp(DATA_START), pd.Timestamp(DATA_END)
-    short = []
-    for sym in TICKERS:
-        covered = source.cached_range(sym)
-        if covered is None or covered[0] > start or covered[1] < end:
-            short.append(sym)
-    if short:
-        sys.exit(
-            f"price cache {source.cache_dir} does not cover {DATA_START}..{DATA_END} "
-            f"for {len(short)} ticker(s) (e.g. {short[:5]}). Set QUANTLAB_CACHE_DIR to "
-            "a cache fetched fresh over the full window; this script never downloads."
-        )
-
-
-def load_warm_dataset() -> MarketDataset:
-    ds = CachedSource(YahooFinanceSource()).fetch(TICKERS, DATA_START, DATA_END)
-    DataValidator().validate(ds).raise_for_errors()
-    return ds
-
-
 def _init_worker() -> None:
     global _WARM
     _WARM = load_warm_dataset()
@@ -158,42 +138,6 @@ def _init_worker() -> None:
 # ---------------------------------------------------------------------------
 # One config
 # ---------------------------------------------------------------------------
-def rebalance_dates(zscores: pd.DataFrame) -> pd.DatetimeIndex:
-    """The dates signal_to_weights trades on, read off its own output.
-
-    Deriving the schedule from signal_to_weights (instead of re-coding its
-    rule) guarantees the shuffle hits exactly the rows the portfolio uses.
-    """
-    weights = signal_to_weights(
-        zscores,
-        long_frac=LONG_FRAC,
-        short_frac=SHORT_FRAC,
-        gross=GROSS,
-        rebalance_every=REBALANCE_EVERY,
-    )
-    return pd.DatetimeIndex(weights.index[weights.notna().any(axis=1)])
-
-
-def shuffle_zscores(
-    zscores: pd.DataFrame, dates: pd.DatetimeIndex, rng: np.random.Generator
-) -> pd.DataFrame:
-    """Copy of ``zscores`` with each rebalance date's row permuted across stocks."""
-    shuffled = zscores.copy()
-    for date in dates:
-        shuffled.loc[date] = permute_within_date(zscores.loc[date], rng)
-    return shuffled
-
-
-def config_entropy(base_seed: int, factor: str, period: str) -> list[int]:
-    """Seed entropy unique to this config and stable across runs and machines.
-
-    Python's built-in hash() is randomized per process, so a SHA-256 of the
-    config name is used instead.
-    """
-    digest = hashlib.sha256(f"{factor}|{period}".encode()).digest()
-    return [base_seed, int.from_bytes(digest[:8], "little")]
-
-
 def _finite_or_none(x: float) -> float | None:
     x = float(x)
     return x if math.isfinite(x) else None
@@ -214,9 +158,18 @@ def _git_commit() -> str | None:
 
 
 def run_config(
-    factor: str, period: str, n: int, base_seed: int, out_dir: Path
+    factor: str,
+    period: str,
+    n: int,
+    base_seed: int,
+    out_dir: Path,
+    shuffle_workers: int = 1,
 ) -> tuple[str, float]:
-    """Run one (factor, period) config and write its JSON. Returns (path, seconds)."""
+    """Run one (factor, period) config and write its JSON. Returns (path, seconds).
+
+    ``shuffle_workers`` spreads this config's shuffles over that many
+    processes; the results are identical for any value.
+    """
     t0 = time.perf_counter()
     warm = _WARM if _WARM is not None else load_warm_dataset()
     start, end = PERIODS[period]
@@ -237,14 +190,9 @@ def run_config(
     # --- null distribution (gross, like the real Sharpe it is compared with) ---
     dates = rebalance_dates(zscores)
     entropy = config_entropy(base_seed, factor, period)
-    child_seeds = np.random.SeedSequence(entropy).spawn(n)
-    null_sharpes = np.full(n, np.nan)
-    null_turnover = np.full(n, np.nan)
-    for i, seed in enumerate(child_seeds):
-        shuffled = shuffle_zscores(zscores, dates, np.random.default_rng(seed))
-        null = run_ls_backtest(shuffled, ds, frictionless=True).summary()
-        null_sharpes[i] = null["sharpe"]
-        null_turnover[i] = null["annualized_turnover"]
+    null_sharpes, null_turnover = null_distribution(
+        zscores, ds, entropy, n, workers=shuffle_workers
+    )
     p_value, n_dropped = permutation_pvalue(sharpe_gross, null_sharpes)
 
     # Names with a usable score on each rebalance date, averaged per year.
@@ -381,7 +329,13 @@ def selected_configs(args: argparse.Namespace) -> list[tuple[str, str]]:
 
 def main() -> None:
     args = parse_args()
-    check_cache_complete()
+    try:
+        check_cache_complete()
+    except CacheIncompleteError as exc:
+        sys.exit(
+            f"{exc}. Set QUANTLAB_CACHE_DIR to a cache fetched fresh over the "
+            "full window; this script never downloads."
+        )
 
     configs = selected_configs(args)
     todo, mismatched = [], []
@@ -412,16 +366,22 @@ def main() -> None:
     workers = min(args.workers, len(tasks))
     t0 = time.perf_counter()
     if workers == 1:
+        # Configs run one at a time here, so each one may spread its shuffles
+        # over --workers processes (a worker pool cannot start its own pool,
+        # which is why the multi-config branch below keeps shuffles serial).
         _init_worker()
-        results = map(_run_config_star, tasks)
-        for i, (path, secs) in enumerate(results, 1):
+        for i, task in enumerate(tasks, 1):
+            path, secs = run_config(*task, shuffle_workers=args.workers)
             print(f"[{i}/{len(tasks)}] {path} ({secs:.1f}s)", flush=True)
     else:
         with mp.Pool(processes=workers, initializer=_init_worker) as pool:
             done = pool.imap_unordered(_run_config_star, tasks)
             for i, (path, secs) in enumerate(done, 1):
                 print(f"[{i}/{len(tasks)}] {path} ({secs:.1f}s)", flush=True)
-    print(f"finished in {time.perf_counter() - t0:.1f}s with {workers} worker(s)")
+    print(
+        f"finished in {time.perf_counter() - t0:.1f}s with {workers} config worker(s)"
+        + (f", {args.workers} shuffle worker(s)" if workers == 1 else "")
+    )
 
 
 if __name__ == "__main__":

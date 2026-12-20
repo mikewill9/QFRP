@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2014-12-31",
+    "factor": "market_beta",
+    "factor_params": "{\"invert\": true, \"min_history\": 64, \"window\": 63}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "market_beta_2010_2014",
+    "original_created_utc": "2026-09-27T20:54:54+00:00",
+    "period": "2010_2014",
+    "source": "import",
+    "source_file": "results/permutations/market_beta_2010_2014.json",
+    "start": "2010-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.497867+00:00",
+  "experiment": "market_beta_2010_2014",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.782608695652174,
+    "seconds": 984.4,
+    "sharpe_1x": -0.41288469068001016,
+    "sharpe_2x": -0.46059547338397316,
+    "sharpe_3x": -0.5082493044377288,
+    "sharpe_gross": -0.36366055195342456
+  },
+  "run_id": "20261220T023026497867-f4281900",
+  "status": "completed"
+}

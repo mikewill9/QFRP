@@ -29,6 +29,16 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 - User-test fixes (frontend): disabled Plotly zoom/pan, reworded the "related" claim badge and notice, added the "real or luck" intro sentence, and added MetricHelp to the reveal step's p-value labels (the new wording was supplied in the task, not written by Claude Code; see "Drafted with Claude (chat), edited by us" below)
 - Pre-submission security check: scanned the repo and git history for secrets and personal info, audited npm and Python dependencies, and tested CORS and error responses; added the live link and a local-run line to README.md. Follow-up fixes from that check: .env and .claude/ added to .gitignore, zod updated with npm audit fix, extra quotes removed from 404 error messages in app/ui/server.py (with a test), and stale notes updated in README.md, IMPLEMENTATION_STATUS.md and two test docstrings
 
+- Research workbench v1, Part 1 (branch workbench-cp1): moving the shuffle code (rebalance_dates, shuffle_zscores, config_entropy, the cache check, PERIODS) from run_permutations.py into src/quantlab/backtest/permutation.py; parallel shuffles inside one config (null_distribution); the experiment runner (src/quantlab/backtest/workbench.py, scripts/run_experiment.py); the experiment ledger, the import of the 55 earlier permutation results into it, and scripts/show_ledger.py and scripts/import_permutation_history.py; the factor registry (src/quantlab/research/factors/registry.py); experiments/TEMPLATE.toml; WORKBENCH_TODO.md; and their tests (tests/test_backtest_permutation.py, tests/test_backtest_workbench.py, tests/test_research_registry.py). Claude Code also wrote the stubs, docstrings and one example test each for the Part 2 items below (tests/test_significance_workbench.py, tests/test_factor_high_52w.py).
+
+## Research workbench v1, Part 2: stubs, not yet written
+
+These are marked `>>> MICHAEL` and raise NotImplementedError. Michael writes them by hand (see WORKBENCH_TODO.md); when he has, this section moves to "Hand-written (Michael)" above with the commit hashes.
+
+- count_hypotheses and min_shuffles_to_pass in src/quantlab/analytics/significance.py, plus at least two tests each
+- The FiftyTwoWeekHigh factor (or a different factor of his choosing) in src/quantlab/research/factors/, plus at least two tests
+- His first experiment config in experiments/, including the hypothesis sentence
+
 ## Drafted with Claude (chat), edited and approved by Michael
 
 - Verdict text, reversed-verdict text, survivorship note
@@ -46,6 +56,7 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 ## Methodology decisions (made by Michael after reviewing options with Claude)
 
 - Zero-cost significance test, Bonferroni correction, verdict cutoffs, dropping roll_spread, featuring the survivorship result
+- Research workbench v1: the specification (a required hypothesis, quick runs as a screen that can never pass, a committed ledger, which parts are hand-written) was written by Michael. Design choices Claude Code made inside that specification are listed for his review at the end of WORKBENCH_TODO.md
 
 Bhavik's Work Documentation
 

@@ -43,3 +43,31 @@ def bonferroni_adjust(p: float, k: int) -> float:
         raise ValueError("k must be a positive integer")
 
     return min(1.0, p * k)
+
+
+# ---------------------------------------------------------------------------
+# Research workbench, part A: stubs for Michael to write by hand.
+# WORKBENCH_TODO.md explains each one. Until both are written, the experiment
+# runner (quantlab.backtest.workbench) prints NO VERDICT for full runs.
+# ---------------------------------------------------------------------------
+def count_hypotheses(runs: pd.DataFrame) -> int:
+    """How many distinct hypotheses the ledger holds.
+
+    ``runs`` has one row per logged run, with (among others) the columns
+    ``factor``, ``factor_params``, ``start``, ``end`` and ``mode``. Two rows
+    are the same hypothesis when factor, factor_params, start and end all
+    match, so a quick run and a full run of the same config count once.
+    """
+    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part A1)
+    raise NotImplementedError("count_hypotheses is not written yet: WORKBENCH_TODO.md part A1")
+
+
+def min_shuffles_to_pass(k: int, alpha: float = 0.05) -> int:
+    """Smallest shuffle count where a Bonferroni-adjusted p can be below alpha.
+
+    The best p-value n shuffles can produce is 1 / (n + 1) (see
+    permutation_pvalue). After adjusting for k hypotheses that becomes
+    k / (n + 1). Return the smallest n for which that is strictly below alpha.
+    """
+    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part A2)
+    raise NotImplementedError("min_shuffles_to_pass is not written yet: WORKBENCH_TODO.md part A2")

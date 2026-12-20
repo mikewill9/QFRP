@@ -82,14 +82,36 @@ A simpler correct model is better than a complicated unreliable one.
 
 ## Current Development Stage
 
-The current focus is the Congressional App Challenge submission
-(deadline Oct 26, 2026):
+The current focus is the research workbench (checkpoint workbench-cp1,
+started Dec 2026): one command takes a small config file, runs the
+backtest plus the permutation test, and logs the run permanently.
 
-- the permutation significance test
-- the app in `app/api.py` and `app/ui/`
-- submission materials
+- `scripts/run_experiment.py <config.toml>` and the logic behind it in
+  `src/quantlab/backtest/workbench.py`
+- the experiment ledger in `results/experiments/` (committed to git; it
+  is the count of hypotheses tried, k)
+- the factor registry (`src/quantlab/research/factors/registry.py`)
 
-Parked until after the submission:
+Michael is the only user. There is no web UI for the workbench.
+
+Part of this checkpoint is hand-written by Michael and must stay that
+way. WORKBENCH_TODO.md lists it: `count_hypotheses` and
+`min_shuffles_to_pass` in `analytics/significance.py`, one factor class
+in `research/factors/`, and his first experiment config. Do not write
+those bodies, even partially. If he is stuck, give one hint at a time.
+
+Do not change without Michael asking:
+
+- anything in `app/` (the Congressional App Challenge entry; its
+  deadline was Oct 26, 2026)
+- `results/permutations/` or any existing p-value
+- the entries in `PRICE_FACTOR_BUILDERS` (names and parameters)
+
+Every experiment run adds an entry to the ledger and raises k. Do not
+run `scripts/run_experiment.py` on real data to "try something": use a
+scratch `ExperimentTracker` root for timing or debugging.
+
+Parked:
 
 - portfolio construction
 - EDGAR sentiment

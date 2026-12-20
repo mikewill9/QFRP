@@ -1,0 +1,218 @@
+# Research workbench v1: what Michael writes by hand
+
+Checkpoint: workbench-cp1. Part 1 (the runner, the ledger, the registry, parallel shuffles) is written by Claude Code. Part 2 below is yours.
+Find every hole:  grep -rn ">>> MICHAEL" --include=*.py .
+Until A1 is written, a full run prints `NO VERDICT` and `scripts/show_ledger.py` cannot print k.
+
+## Suggested order
+1. src/quantlab/analytics/significance.py:61   A1  write count_hypotheses
+2. tests/test_significance_workbench.py:23     delete the xfail line, then add at least two tests of your own
+3. src/quantlab/analytics/significance.py:72   A2  write min_shuffles_to_pass
+4. tests/test_significance_workbench.py:38     delete the xfail line, then add at least two tests of your own
+5. src/quantlab/research/factors/high_52w.py:32 and :36   B  write the factor (`__init__` and `compute`)
+6. tests/test_factor_high_52w.py:30            delete the xfail line, then add at least two tests of your own
+7. experiments/                                C  write your first config, commit it, then run it
+Then: python3 -m pytest  (must be fully green, no xfail left), update AI_USAGE.md (see the bottom of this file), commit.
+
+How the xfail lines work: each example test is marked "expected to fail" while its function is a stub. The moment your function works, pytest reports `XPASS(strict)` as a FAILURE. That is not a bug, it is the signal to delete the `@pytest.mark.xfail` line above that test.
+
+If you get stuck: ask for ONE hint. You will get one hint, not the answer.
+
+---
+
+## A1. count_hypotheses(runs)
+
+**What it must do.** You are given the ledger as a table, one row per run. Return how many different hypotheses are in it, as a plain `int`. Two rows are the SAME hypothesis when all four of these match: `factor`, `factor_params`, `start`, `end`. Nothing else matters: not `mode`, not `name`, not the wording of the hypothesis text, not the p-value. An empty table has zero hypotheses.
+
+`runs` is a pandas DataFrame. Its columns include `factor`, `factor_params`, `start`, `end`, `mode` (all text) plus others you can ignore. `factor_params` is the factor's settings written as text, for example `{"lookback": 5, "min_history": 6}`; treat it as an opaque string and just compare it.
+
+**Why it exists.** k is the number the p-value gets multiplied by (your `bonferroni_adjust`). If you test 20 ideas, one of them will look good at p < 0.05 by luck alone, so every p-value has to pay for all 20. The runner calls this function on the whole ledger (plus the run about to start) to get k.
+
+**What goes wrong without it, or with it wrong.**
+- Count too low (say you forget that a new window is a new hypothesis): results look more significant than they are. This is the dangerous direction.
+- Count too high (say you count the quick run and the full run of one idea as two): you punish yourself for being careful, and the sensible habit of screening before confirming becomes expensive.
+- Why `factor_params` is part of the identity: rerunning "the same factor" with window 126 instead of 252 until something passes is the most common way people fool themselves. Same name, different settings, different hypothesis.
+
+**Worked example by hand.**
+
+| row | factor | factor_params | start | end | mode |
+|---|---|---|---|---|---|
+| 1 | momentum | `{"lookback": 252, ...}` | 2015-01-01 | 2019-12-31 | quick |
+| 2 | momentum | `{"lookback": 252, ...}` | 2015-01-01 | 2019-12-31 | full |
+| 3 | momentum | `{"lookback": 252, ...}` | 2020-01-01 | 2024-12-31 | full |
+| 4 | st_reversal | `{"lookback": 5, ...}` | 2015-01-01 | 2019-12-31 | quick |
+
+Rows 1 and 2 are one hypothesis (only the mode differs). Row 3 is a new one (different dates). Row 4 is a new one (different factor). Expected output: **3**. This is the example test.
+
+**Tools to look up** (there are at least three reasonable ways; pick one and understand it):
+- pandas: `DataFrame.drop_duplicates` and its `subset` argument
+- pandas: `DataFrame.groupby` and the `ngroups` attribute
+- plain Python: a `set` of tuples, with `zip` or `DataFrame.itertuples` to walk the rows
+
+**Most likely mistakes.**
+- Returning the number of rows. That is the number of runs, not hypotheses.
+- Including `mode` (or `name`) in what you compare. Then quick + full counts twice.
+- Returning a numpy integer or a float instead of an `int`. The runner checks the type and raises.
+- Forgetting the empty ledger. Decide what an empty table gives and test it.
+
+**Python reminders (Java/C habits).**
+- Length is `len(x)`, not `x.length` or `x.size()`.
+- A tuple like `("momentum", "2015-01-01")` can go straight into a `set` or be a `dict` key. You do not need to write a class with `equals` and `hashCode`.
+- `==` on two strings compares their contents (in Java it compares references).
+- pandas methods return a NEW table and leave the original alone, like Java `String` methods. If you ignore the return value, nothing happened.
+
+**You should be able to answer.**
+1. Why do a quick run and a full run of the same config count once, and why is that fair rather than a loophole?
+2. You change `high_52w` from a 252-bar window to 126 bars and run it again under the same name. Does k go up? Should it?
+3. LIMITATIONS.md says the ledger undercounts k. Which direction does that push your verdicts, and what could you do about it?
+
+**Tests you write (at least two, hand-computed).** Ideas, not answers: an empty ledger; a ledger where only `factor_params` differs between two rows; a ledger with the same row five times.
+
+---
+
+## A2. min_shuffles_to_pass(k, alpha=0.05)
+
+**What it must do.** Return the smallest number of shuffles n at which a result could still pass after the Bonferroni adjustment for k hypotheses. In your own `permutation_pvalue`, the best p-value that n shuffles can ever produce is 1 / (n + 1), which happens when no shuffle beats the real Sharpe. After adjusting for k hypotheses that best case becomes k / (n + 1). You need the smallest whole number n where k / (n + 1) is STRICTLY below alpha. Return an `int`. Reject bad inputs with `ValueError`, the same way `bonferroni_adjust` does (k below 1; alpha not strictly between 0 and 1).
+
+**Why it exists.** A shuffle test has a floor: with 200 shuffles the smallest possible p is 1/201 = 0.005. Multiply that by k = 56 and you get 0.28. So at k = 56 a 200-shuffle run cannot pass no matter how good the factor is. The runner calls this function before starting and warns you when the shuffle count you asked for can never reach significance.
+
+**What goes wrong without it.** You wait for a full run, it prints FAIL, and you conclude the factor is weak, when in fact a pass was arithmetically impossible. A test that cannot pass tells you nothing. This is also why the ledger eventually forces more shuffles: the more hypotheses you have tried, the more shuffles each new one needs.
+
+**Worked example by hand.** k = 1, alpha = 0.05. Try values of n:
+
+| n | best p = 1 / (n + 1) | strictly below 0.05? |
+|---|---|---|
+| 18 | 1/19 = 0.0526 | no |
+| 19 | 1/20 = 0.0500 | no (equal is not below) |
+| 20 | 1/21 = 0.0476 | yes |
+
+Expected output: **20**. This is the example test. Before you write any code, do the same table by hand for k = 3 and write down your answer; it becomes one of your own tests.
+
+**Tools to look up.**
+- Python's `math` module: `math.floor`, `math.ceil`
+- integer division `//` versus true division `/`
+- `fractions.Fraction`, if you want exact arithmetic with no rounding at all
+- or no library at all: a `while` loop that tries n = 1, 2, 3, ... is a perfectly good first version, and a good way to check a formula afterwards
+
+**Most likely mistakes.**
+- Off by one. There are two places to slip: the "+ 1" in (n + 1), and "strictly below" versus "at most". Your k = 1 table catches both: 19 is wrong and 21 is wrong.
+- Float rounding. 0.05 cannot be stored exactly in binary, so a division by alpha can land a hair above or below a whole number, and then rounding up or down moves your answer by one. Whatever formula you use, check it against the slow loop for many values of k.
+- Returning a float (20.0) instead of an int (20).
+
+**Python reminders (Java/C habits).**
+- `/` ALWAYS gives a float in Python: `7 / 2` is `3.5`, and `20 / 1` is `20.0`. Integer division is `//`. In Java and C, `7 / 2` is 3; here it is not.
+- Python ints never overflow, so you do not need `long`.
+- There is no `++`. Write `n += 1`.
+- `and`, `or`, `not` instead of `&&`, `||`, `!`.
+- Errors: `raise ValueError("message")`, not `throw new ...`.
+- `True` and `False` are ints in Python (`True == 1`). Decide whether `min_shuffles_to_pass(True)` should be accepted.
+
+**You should be able to answer.**
+1. Where does the "+ 1" come from, and what would be wrong with a p-value of exactly zero?
+2. At what k does a 2,000-shuffle full run become unable to pass? Work it out by hand, then check with your function.
+3. If k doubles, what happens to the number of shuffles needed? What does that say about the cost of testing many ideas?
+
+**Tests you write (at least two, hand-computed).** Ideas: your k = 3 table; a bad input that must raise; the k from question 2 and the k one above it.
+
+---
+
+## B. One factor of your own: research/factors/high_52w.py
+
+Default suggestion: 52-week-high proximity. You may pick a different idea; if you do, rename the file and the class, change the name inside `register_factor(...)` at the bottom of the file, and change the import line in `src/quantlab/research/factors/__init__.py`.
+
+**What it must do.** For every stock and every day t:
+
+    score = close on day t  /  highest close over the trailing `window` bars
+
+A bar is one trading day; 252 bars is about one year. My example test assumes the window ENDS at day t and INCLUDES day t, so the score can never be above 1. A stock at its one-year high scores exactly 1.0; one that is 30% below it scores 0.7. Higher score = more attractive (the rule every Factor follows), so this factor bets that stocks near their highs keep doing well.
+
+Two methods to write:
+- `__init__(self, window=252)`: remember the window, reject a window that makes no sense (the other factors raise `DataError`), and set `self.min_history` to the number of bars needed before the first real score exists. Read `Momentum.__init__` in momentum.py to see the pattern.
+- `compute(self, dataset)`: return a table with the same dates (rows) and the same stocks (columns) as `dataset.close`. Days that do not yet have a full window behind them must be NaN.
+
+The last line of the file (`register_factor("high_52w", ...)`) is already written. It is what lets a config say `factor = "high_52w"`.
+
+**Why it exists.** It is your first hypothesis that is not one of the 11 already tested, and it is the first factor to go through the ledger from the start: hypothesis written first, quick screen, then one full run, all counted.
+
+**What goes wrong if it is wrong.** The two classic factor bugs both make a backtest look BETTER than reality, which is why they survive: nobody goes looking for a bug in a good result.
+
+**Worked example by hand.** One stock, window = 3 (so you can do it on paper), closes on five days:
+
+| day | close | the 3 closes in the window | highest | score |
+|---|---|---|---|---|
+| 0 | 10 | only 1 bar so far | - | NaN |
+| 1 | 12 | only 2 bars so far | - | NaN |
+| 2 | 11 | 10, 12, 11 | 12 | 11/12 = 0.9167 |
+| 3 | 9 | 12, 11, 9 | 12 | 9/12 = 0.75 |
+| 4 | 12 | 11, 9, 12 | 12 | 12/12 = 1.0 |
+
+This is the example test (it also has a second stock that only ever rises, which scores 1.0 on every valid day).
+
+**Tools to look up.**
+- pandas: `DataFrame.rolling`, especially what its `min_periods` argument does and what its default is
+- pandas: the `.max()` of a rolling window
+- pandas: dividing one DataFrame by another (it lines up rows and columns for you)
+- this project: `dataset.close`, and the helper the base class gives you for checking that the dataset is long enough (see the first line of `Momentum.compute`)
+
+**Most likely mistakes.**
+- **Lookahead bias.** The score on day t may use prices up to and including day t and NOTHING later. Three ways to break that by accident: taking the highest close of the whole column (that includes the future); a window that is centered on day t instead of ending at it; shifting data backwards in time. A lookahead factor produces a beautiful backtest that is impossible to trade. The check: change some prices AFTER day t and confirm every score up to day t is exactly unchanged. `tests/test_research_factors.py::test_momentum_skip_excludes_recent_window` and `tests/test_data_universe.py` show the pattern.
+- **Warm-up NaN rows.** The first rows do not have a full window. They must be NaN, not a score computed from a shorter window. A "highest close of the last year" computed from three days of data is a different, noisier factor, and quietly filling those rows in hides the problem instead of fixing it. Look hard at `min_periods`.
+- **`min_history` wrong or not set.** The runner uses it to refuse a test window that starts before the factor has warmed up. If you leave it at the default of 1, that protection is switched off and the first months of a backtest silently have no scores.
+- **Using `dataset.high` instead of `dataset.close`.** Either can be defended, but they are different factors. The example test uses closes.
+- **Forgetting `return`.** See below.
+
+**Python reminders (Java/C habits).**
+- `self` is not automatic. Every method takes `self` as its first parameter, and every attribute is `self.window`, never bare `window`.
+- `__init__` is the constructor. You create an object with `FiftyTwoWeekHigh(window=252)`; there is no `new`.
+- You do not declare fields. Assigning `self.window = window` inside `__init__` creates it.
+- A function that reaches the end without `return` returns `None`, with no compiler error. If `compute` gives you `None`, you forgot `return`.
+- Indentation is the braces. A line indented one level too little is outside the method.
+- Do not write nested `for` loops over days and stocks. pandas works on the whole table at once; a loop version would be hundreds of times slower and easier to get wrong.
+
+**You should be able to answer.**
+1. On day t, what is the most recent price your score uses? How does your own test prove it?
+2. Why are the first rows NaN, exactly how many are there for window = 252, and what would go wrong if you filled them in?
+3. What does a score of 0.7 mean in words? Can a score be above 1? Below 0?
+
+**Tests you write (at least two, hand-computed).** One of them should be the lookahead test described above. Other ideas: a stock that falls every day (work out its scores by hand); a window that is not allowed (what should happen?); what `min_history` should equal.
+
+---
+
+## C. Your first experiment config
+
+**What to do.** Copy `experiments/TEMPLATE.toml` to a new file in `experiments/`, fill in every field, and COMMIT THE CONFIG BEFORE YOU RUN IT. Then run:
+
+    QUANTLAB_CACHE_DIR=~/.quantlab/cache_2004_2024 python scripts/run_experiment.py experiments/<your file>.toml
+
+**The hypothesis sentence is the part that matters.** Write what you expect to see and why, before you have seen anything. A good one names a direction and a reason and could turn out to be wrong, for example the shape "Stocks near X should outperform because Y, so I expect a positive gross Sharpe that beats the shuffles." A bad one is "see if it works": it cannot be wrong, so it cannot be right either.
+
+**Why commit first.** The commit timestamp proves the prediction came before the result. It also keeps the run's "dirty" flag clean: the runner records whether there were uncommitted changes, and an uncommitted config counts.
+
+**Suggested sequence.** `mode = "quick"` first. It prints `SCREEN ONLY, cannot confirm`. If the screen looks hopeless, stop there; that is a real result and it is in the ledger. If it looks interesting, change `mode` to `"full"`, commit, and run once. The quick and full runs of one config count as one hypothesis (that is your A1).
+
+**Things to decide before running, not after.** Which period, and why that one. Whether you will run other periods (each one is another hypothesis and raises k). What result would make you drop the idea.
+
+**After the run.** `python scripts/show_ledger.py --hypothesis` shows it in the table. Commit the new folder under `results/experiments/` so the ledger follows you to the other machine.
+
+---
+
+## When you are done
+- `python3 -m pytest` is fully green with no xfail and no `>>> MICHAEL` left (`grep -rn ">>> MICHAEL" --include=*.py .`).
+- AI_USAGE.md: move the three Part 2 items from "stubs, not yet written" to "Hand-written (Michael)", with the commit hashes.
+- Commit with the "hand-written" tag in the message, as before.
+
+## Decisions I made (Claude Code), for you to overrule
+- **Where the shared shuffle code lives:** `src/quantlab/backtest/permutation.py`. It imports `backtest.pipeline` and `backtest.strategy`, and the architecture rule says `analytics` may depend only on core, so it could not go next to your functions in `analytics/significance.py`.
+- **`PERIODS` moved into the package too** (same file). The script re-exports it, so `app/api.py`, which reads it off the script, is untouched.
+- **What makes two runs the same hypothesis:** factor + factor_params + start + end. I added factor_params because a re-tuned window under the same name is a new hypothesis. You own this definition now; if you change it, change the docstring and the example test with it.
+- **k includes the run about to start.** The runner passes your function the completed ledger plus one row for the current run.
+- **Failed runs are kept but not counted.** A run that crashes is logged with status "failed"; it is left out of the table passed to `count_hypotheses` because it never produced a p-value. `show_ledger.py --all` shows them.
+- **Quick and full use different random shuffles.** A full run uses exactly the same seeds as `run_permutations.py` (so a full run of a shipped config reproduces its shipped p-value, which I verified). A quick run draws from a separate stream, so the full run is checked against shuffles the screen never saw.
+- **Full-run verdict bands are the app's:** adjusted p below 0.05 is PASS, above 0.20 is FAIL, in between INCONCLUSIVE. A test keeps the two sets of numbers equal.
+- **Registering a factor does not add it to `PRICE_FACTOR_BUILDERS`.** That dict still has exactly the same 11 entries, so the app menu and the 55-config grid are unchanged. `quantlab.backtest.pipeline` registers those 11 under their existing names.
+- **A factor is registered with a builder that fixes its parameters** (`lambda: FiftyTwoWeekHigh(window=252)`), the same style as `PRICE_FACTOR_BUILDERS`. One name, one exact configuration.
+- **The runner refuses a window the factor has not warmed up for** (uses `min_history`), and a window that runs past the available prices, instead of quietly testing a shorter period.
+- **The dirty-tree check ignores `results/experiments/`**, because logging a run adds files there and every later run would otherwise be flagged dirty.
+- **Imported history:** the 50 shipped results plus the 5 machine-local roll_spread files, 55 entries, each marked `source = import` with its original commit, timestamp and runtime, and the hypothesis recorded as "(not recorded: run before the ledger existed)". The 14 runs of the 20,000-shuffle rerun are not imported: they retest configs already counted.
+- **`run_permutations.py` gained one behaviour:** when it has a single config to run it spreads that config's shuffles over `--workers` processes. Several configs still run one process per config with serial shuffles, as before.
+- **Not done, on purpose:** no `n_shuffles` override in the config. Full is fixed at 2,000, which stops being enough to pass once k gets large enough (A2 question 2 asks you for the exact number). When the warning starts firing, that is the time to add a higher-precision mode.

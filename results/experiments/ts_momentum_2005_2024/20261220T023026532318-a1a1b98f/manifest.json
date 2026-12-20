@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2024-12-31",
+    "factor": "ts_momentum",
+    "factor_params": "{\"lookback\": 126, \"min_history\": 127}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "ts_momentum_2005_2024",
+    "original_created_utc": "2026-09-27T20:37:34+00:00",
+    "period": "2005_2024",
+    "source": "import",
+    "source_file": "results/permutations/ts_momentum_2005_2024.json",
+    "start": "2005-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.532318+00:00",
+  "experiment": "ts_momentum_2005_2024",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.895552223888056,
+    "seconds": 3946.0,
+    "sharpe_1x": -0.3414925312876117,
+    "sharpe_2x": -0.40558895352097873,
+    "sharpe_3x": -0.4707397920459137,
+    "sharpe_gross": -0.27702768499833497
+  },
+  "run_id": "20261220T023026532318-a1a1b98f",
+  "status": "completed"
+}

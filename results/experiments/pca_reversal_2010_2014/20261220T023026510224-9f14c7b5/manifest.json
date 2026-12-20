@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2014-12-31",
+    "factor": "pca_reversal",
+    "factor_params": "{\"min_history\": 131, \"n_components\": 3, \"resid_lookback\": 5, \"stride\": 21, \"window\": 126}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "pca_reversal_2010_2014",
+    "original_created_utc": "2026-09-27T20:56:01+00:00",
+    "period": "2010_2014",
+    "source": "import",
+    "source_file": "results/permutations/pca_reversal_2010_2014.json",
+    "start": "2010-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.510224+00:00",
+  "experiment": "pca_reversal_2010_2014",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.5947026486756621,
+    "seconds": 966.6,
+    "sharpe_1x": -0.4513500714847801,
+    "sharpe_2x": -0.7738292348324279,
+    "sharpe_3x": -1.0724094345309114,
+    "sharpe_gross": -0.10930710266395542
+  },
+  "run_id": "20261220T023026510224-9f14c7b5",
+  "status": "completed"
+}

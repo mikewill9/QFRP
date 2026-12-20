@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2009-12-31",
+    "factor": "st_reversal",
+    "factor_params": "{\"lookback\": 5, \"min_history\": 6}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "st_reversal_2005_2009",
+    "original_created_utc": "2026-09-27T20:38:54+00:00",
+    "period": "2005_2009",
+    "source": "import",
+    "source_file": "results/permutations/st_reversal_2005_2009.json",
+    "start": "2005-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.525026+00:00",
+  "experiment": "st_reversal_2005_2009",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.21039480259870064,
+    "seconds": 958.9,
+    "sharpe_1x": 0.14980666758425099,
+    "sharpe_2x": -0.0402230324581059,
+    "sharpe_3x": -0.22752398272222027,
+    "sharpe_gross": 0.34794459456079124
+  },
+  "run_id": "20261220T023026525026-7dbe063e",
+  "status": "completed"
+}

@@ -18,9 +18,13 @@ htmlcov/
 # quantlab runtime artifacts
 .quantlab/
 # results/ is for runtime artifacts, except the precomputed permutation
-# results the app ships with (read by app/api.py)
+# results the app ships with (read by app/api.py) and the experiment ledger
+# (results/experiments/, written by scripts/run_experiment.py). The ledger is
+# committed on purpose: the count of hypotheses tried has to follow the repo
+# between machines.
 results/*
 !results/permutations/
+!results/experiments/
 outputs/
 *.log
 

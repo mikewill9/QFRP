@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2009-12-31",
+    "factor": "ewma_vol",
+    "factor_params": "{\"halflife\": 32.0, \"invert\": true, \"min_history\": 33}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "ewma_vol_2005_2009",
+    "original_created_utc": "2026-09-27T20:53:42+00:00",
+    "period": "2005_2009",
+    "source": "import",
+    "source_file": "results/permutations/ewma_vol_2005_2009.json",
+    "start": "2005-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.489171+00:00",
+  "experiment": "ewma_vol_2005_2009",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.9580209895052474,
+    "seconds": 949.1,
+    "sharpe_1x": -0.7737085573254018,
+    "sharpe_2x": -0.8018271285727769,
+    "sharpe_3x": -0.8297627141899745,
+    "sharpe_gross": -0.7440978503731728
+  },
+  "run_id": "20261220T023026489171-efb5010e",
+  "status": "completed"
+}

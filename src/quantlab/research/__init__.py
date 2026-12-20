@@ -24,6 +24,7 @@ from quantlab.research.factors import (
     EWMAVolatility,
     Factor,
     FCFYield,
+    FiftyTwoWeekHigh,
     FundamentalFactor,
     GrossMarginStability,
     MarketBeta,
@@ -36,6 +37,9 @@ from quantlab.research.factors import (
     RollSpread,
     ShortTermReversal,
     TimeSeriesMomentum,
+    build_factor,
+    register_factor,
+    registered_factors,
 )
 from quantlab.research.signals import (
     Clip,
@@ -65,6 +69,7 @@ __all__ = [
     "ExperimentTracker",
     "FCFYield",
     "Factor",
+    "FiftyTwoWeekHigh",
     "FundamentalFactor",
     "GrossMarginStability",
     "Lag",
@@ -86,6 +91,7 @@ __all__ = [
     "Transform",
     "Winsorize",
     "ZScore",
+    "build_factor",
     "evaluate_signal",
     "forward_returns",
     "ic_decay",
@@ -94,5 +100,7 @@ __all__ = [
     "newey_west_tstat",
     "quantile_returns",
     "quantile_spread",
+    "register_factor",
+    "registered_factors",
     "signal_turnover",
 ]

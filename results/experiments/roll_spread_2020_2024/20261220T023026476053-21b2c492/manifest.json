@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2024-12-31",
+    "factor": "roll_spread",
+    "factor_params": "{\"min_history\": 23, \"window\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "roll_spread_2020_2024",
+    "original_created_utc": "2026-09-27T20:23:31+00:00",
+    "period": "2020_2024",
+    "source": "import",
+    "source_file": "outputs/permutations/roll_spread_2020_2024.json",
+    "start": "2020-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.476053+00:00",
+  "experiment": "roll_spread_2020_2024",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.7476261869065467,
+    "seconds": 1023.1,
+    "sharpe_1x": -0.35657186226183607,
+    "sharpe_2x": -0.44405661013751146,
+    "sharpe_3x": -0.5324459498502788,
+    "sharpe_gross": -0.26388315798973655
+  },
+  "run_id": "20261220T023026476053-21b2c492",
+  "status": "completed"
+}

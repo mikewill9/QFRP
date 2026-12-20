@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2019-12-31",
+    "factor": "roll_spread",
+    "factor_params": "{\"min_history\": 23, \"window\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "roll_spread_2015_2019",
+    "original_created_utc": "2026-09-27T21:06:49+00:00",
+    "period": "2015_2019",
+    "source": "import",
+    "source_file": "outputs/permutations/roll_spread_2015_2019.json",
+    "start": "2015-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.474957+00:00",
+  "experiment": "roll_spread_2015_2019",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.5557221389305347,
+    "seconds": 744.4,
+    "sharpe_1x": -0.055519912274594733,
+    "sharpe_2x": -0.23362463308052311,
+    "sharpe_3x": -0.40919450005188474,
+    "sharpe_gross": 0.12959288736767027
+  },
+  "run_id": "20261220T023026474957-058029d7",
+  "status": "completed"
+}

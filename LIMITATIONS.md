@@ -13,6 +13,11 @@
 - **Minimum p-value.** With 2,000 shuffles, p can't go below about 0.0005.
 - **Not every borderline config was rerun.** market_beta 2005_2024 sits near a verdict cutoff at higher k (2 to 5) and was not rerun at 20,000 shuffles (about 11 hours), so its verdict uses 2,000 shuffles.
 
+## Research ledger
+- **The ledger undercounts k.** The experiment ledger (`results/experiments/`) records every run made through `scripts/run_experiment.py`, plus the 55 permutation results imported from before it existed. But research done before the ledger existed was not all recorded: the notebook experiments, the earlier factor and parameter choices, the first (cost-biased) version of the shuffle test and the one-off "hold" shuffle check left no entries. The true number of hypotheses tried is higher than the k the ledger reports, so Bonferroni-adjusted p-values computed from it are too optimistic by an unknown amount.
+- **k counts configurations, not every choice.** Two runs are treated as the same hypothesis when the factor, its parameters and the dates match. Choices that are fixed in code rather than in the config (the universe, the 20% long/short split, monthly rebalancing, the normalization) are not part of that identity, so changing one of them and rerunning would not raise k. The logged git commit is the only record of such a change.
+- **The 20,000-shuffle reruns are not in the ledger.** They retested configurations that are already counted.
+
 ## App
 - **Counter resets on page refresh.** A user could avoid the multiple-testing penalty by refreshing.
 - **Cost model is simplified.** Commission, spread and market impact are modeled, but not borrow costs for short positions.

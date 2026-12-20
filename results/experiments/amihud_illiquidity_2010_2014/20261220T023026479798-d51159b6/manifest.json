@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2014-12-31",
+    "factor": "amihud_illiquidity",
+    "factor_params": "{\"min_history\": 22, \"window\": 21}",
+    "git_commit": "fa7475127a195ef8f5dcbba0ab1cbfde1145b216",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "amihud_illiquidity_2010_2014",
+    "original_created_utc": "2026-09-27T21:05:42+00:00",
+    "period": "2010_2014",
+    "source": "import",
+    "source_file": "results/permutations/amihud_illiquidity_2010_2014.json",
+    "start": "2010-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.479798+00:00",
+  "experiment": "amihud_illiquidity_2010_2014",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.0014992503748125937,
+    "seconds": 748.7,
+    "sharpe_1x": 1.4627602465253646,
+    "sharpe_2x": 1.3964947001188064,
+    "sharpe_3x": 1.3251589213469555,
+    "sharpe_gross": 1.530470754756312
+  },
+  "run_id": "20261220T023026479798-d51159b6",
+  "status": "completed"
+}

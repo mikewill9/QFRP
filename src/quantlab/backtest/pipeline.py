@@ -52,6 +52,7 @@ from quantlab.research import (
     Winsorize,
     ZScore,
 )
+from quantlab.research.factors.registry import register_factor
 from quantlab.types import WideFrame
 
 __all__ = [
@@ -113,6 +114,13 @@ PRICE_FACTOR_BUILDERS: dict[str, Callable[[], Factor]] = {
     "dollar_volume": lambda: DollarVolume(window=21),
     "roll_spread": lambda: RollSpread(window=21),
 }
+
+# Make the catalog available by name to the experiment runner. The dict above
+# stays the source of truth for these 11 names and their parameters; factors
+# registered elsewhere are NOT added to it (the app menu and the
+# run_permutations.py grid are built from this dict).
+for _name, _builder in PRICE_FACTOR_BUILDERS.items():
+    register_factor(_name, _builder)
 
 
 def normalization() -> SignalPipeline:

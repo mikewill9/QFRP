@@ -1,0 +1,33 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2024-12-31",
+    "factor": "realized_vol",
+    "factor_params": "{\"estimator\": \"cc\", \"invert\": true, \"min_history\": 64, \"window\": 63}",
+    "git_commit": "cd2de311d6d9e09515e0ffaa00f731b5344a1045",
+    "hypothesis": "(not recorded: run before the ledger existed)",
+    "mode": "full",
+    "n_shuffles": 2000,
+    "n_symbols": 148,
+    "name": "realized_vol_2020_2024",
+    "original_created_utc": "2026-09-27T19:49:12+00:00",
+    "period": "2020_2024",
+    "source": "import",
+    "source_file": "results/permutations/realized_vol_2020_2024.json",
+    "start": "2020-01-01"
+  },
+  "created_utc": "2026-12-20T02:30:26.523961+00:00",
+  "experiment": "realized_vol_2020_2024",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.9165417291354323,
+    "seconds": 1043.3,
+    "sharpe_1x": -0.6299912730244017,
+    "sharpe_2x": -0.6480964119389386,
+    "sharpe_3x": -0.6672652143151253,
+    "sharpe_gross": -0.6111681201501253
+  },
+  "run_id": "20261220T023026523961-6e5f5735",
+  "status": "completed"
+}
