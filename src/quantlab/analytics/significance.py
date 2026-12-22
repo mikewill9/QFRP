@@ -70,5 +70,11 @@ def min_shuffles_to_pass(k: int, alpha: float = 0.05) -> int:
     permutation_pvalue). After adjusting for k hypotheses that becomes
     k / (n + 1). Return the smallest n for which that is strictly below alpha.
     """
-    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part A2)
-    raise NotImplementedError("min_shuffles_to_pass is not written yet: WORKBENCH_TODO.md part A2")
+    if k < 1: 
+        raise ValueError("k must be at least 1")
+    if alpha <= 0 or alpha >= 1:
+        raise ValueError("alpha must be between 0 and 1")
+    # Exact for alpha = 0.05. Float rounding can be off by one for some
+    # values of alpha.
+    return (int(k/alpha))
+

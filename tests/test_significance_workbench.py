@@ -34,7 +34,6 @@ def test_quick_and_full_run_of_the_same_config_count_once():
     assert count_hypotheses(runs) == 3
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=">>> MICHAEL: delete this line once min_shuffles_to_pass is written")
 def test_one_hypothesis_needs_twenty_shuffles():
     # k = 1, alpha = 0.05. Best possible p with n shuffles is 1 / (n + 1):
     #   n = 19 -> 1/20 = 0.0500, NOT below 0.05
@@ -56,3 +55,16 @@ def test_different_params_are_different_hypotheses():
         columns=["factor", "factor_params", "start", "end", "mode"],
     )
     assert count_hypotheses(runs) == 2
+
+
+def test_three_hypotheses_need_sixty_shuffles():
+    # n = 59 -> 3/60 = 0.0500, NOT below 0.05
+    # n = 60 -> 3/61 = 0.0492, below 0.05
+    assert min_shuffles_to_pass(3, alpha=0.05) == 60
+
+
+def test_bad_inputs_raise():
+    with pytest.raises(ValueError):
+        min_shuffles_to_pass(0, alpha=0.05)
+    with pytest.raises(ValueError):
+        min_shuffles_to_pass(1, alpha=0)
