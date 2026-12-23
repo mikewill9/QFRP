@@ -46,9 +46,9 @@ def bonferroni_adjust(p: float, k: int) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Research workbench, part A: stubs for Michael to write by hand.
-# WORKBENCH_TODO.md explains each one. Until both are written, the experiment
-# runner (quantlab.backtest.workbench) prints NO VERDICT for full runs.
+# Research workbench, part A: completed by Michael (AI_USAGE.md records who
+# did which part). WORKBENCH_TODO.md explains what each one must do and why.
+# The experiment runner (quantlab.backtest.workbench) calls both.
 # ---------------------------------------------------------------------------
 def count_hypotheses(runs: pd.DataFrame) -> int:
     """How many distinct hypotheses the ledger holds.

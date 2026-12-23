@@ -1,12 +1,9 @@
-"""Example tests for the two functions Michael writes (WORKBENCH_TODO.md part A).
+"""Tests for count_hypotheses and min_shuffles_to_pass (WORKBENCH_TODO.md part A).
 
-One example per function, written by Claude Code. Each is the worked
-example from WORKBENCH_TODO.md turned into a test. Michael adds at least
-two more hand-computed tests per function.
-
-Each test is xfail(strict) while its function is a stub. The moment the
-function works, pytest reports XPASS(strict) as a FAILURE: that is the
-signal to delete the ``@pytest.mark.xfail`` line above that test.
+The first two tests, one per function, were written by Claude Code. Each
+is the worked example from WORKBENCH_TODO.md turned into a test. The
+other four are Michael's: skeletons from Claude chat, values worked out
+by hand (AI_USAGE.md has the details).
 """
 
 from __future__ import annotations

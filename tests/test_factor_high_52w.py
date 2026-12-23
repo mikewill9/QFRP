@@ -1,11 +1,9 @@
-"""Example test for the factor Michael writes (WORKBENCH_TODO.md part B).
+"""Tests for the FiftyTwoWeekHigh factor (WORKBENCH_TODO.md part B).
 
-One example, written by Claude Code: the worked example from
-WORKBENCH_TODO.md turned into a test. Michael adds at least two more
-hand-computed tests (one of them should be a lookahead test).
-
-xfail(strict) while the class is a stub. Once it works, pytest reports
-XPASS(strict) as a FAILURE: delete the ``@pytest.mark.xfail`` line then.
+The first test was written by Claude Code: the worked example from
+WORKBENCH_TODO.md turned into a test. The lookahead test and the
+falling-stock test are Michael's: skeletons from Claude chat, numbers
+computed by hand (AI_USAGE.md has the details).
 """
 
 from __future__ import annotations

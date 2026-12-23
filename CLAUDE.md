@@ -94,11 +94,18 @@ backtest plus the permutation test, and logs the run permanently.
 
 Michael is the only user. There is no web UI for the workbench.
 
-Part of this checkpoint is hand-written by Michael and must stay that
-way. WORKBENCH_TODO.md lists it: `count_hypotheses` and
-`min_shuffles_to_pass` in `analytics/significance.py`, one factor class
-in `research/factors/`, and his first experiment config. Do not write
-those bodies, even partially. If he is stuck, give one hint at a time.
+Both parts of this checkpoint are done and the first experiment is
+logged. The next checkpoint is not chosen yet; the candidates are in
+docs/research_roadmap.md section 4.
+
+Part of this checkpoint is Michael's own work and must stay that way.
+It is finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who
+did which part): `count_hypotheses` and `min_shuffles_to_pass` in
+`analytics/significance.py`, the `FiftyTwoWeekHigh` factor in
+`research/factors/high_52w.py`, and his first experiment config,
+`experiments/high_52w_2005_2024.toml`. Do not rewrite those bodies, their
+test values, the config or its ledger entry, even partially. On any
+future hand-written work, if he is stuck, give one hint at a time.
 
 Do not change without Michael asking:
 

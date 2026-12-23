@@ -1,4 +1,4 @@
-"""52-week-high proximity. Research workbench part B: Michael writes this.
+"""52-week-high proximity. Research workbench part B, completed by Michael.
 
 The idea: how close is a stock to its highest close of the past year?
 
@@ -8,9 +8,8 @@ A stock at its one-year high scores 1.0; one that has fallen 30% from it
 scores 0.7. Higher = more attractive (the Factor convention), so this bets
 that stocks near their highs keep doing well.
 
-WORKBENCH_TODO.md part B explains what to write, the lookahead trap, and
-the warm-up rows. If you pick a different factor idea, rename this file and
-the class, and change the name in ``register_factor`` below.
+WORKBENCH_TODO.md part B explains the design, the lookahead trap, and the
+warm-up rows. AI_USAGE.md records who did which part.
 """
 
 from __future__ import annotations
