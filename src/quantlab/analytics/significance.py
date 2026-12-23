@@ -7,7 +7,7 @@ def permute_within_date(zscores: pd.Series, rng: np.random.Generator) -> pd.Seri
     out = zscores.copy()
     mask = zscores.notna()
     values = zscores[mask].to_numpy()
-    if len(values)<=1:
+    if len(values) <= 1:
         return out
     out[mask] = rng.permutation(values)
     return out
@@ -39,7 +39,7 @@ def bonferroni_adjust(p: float, k: int) -> float:
     if np.isnan(p) or p < 0 or p > 1:
         raise ValueError("p must be a real probability between 0 and 1")
 
-    if k<1:
+    if k < 1:
         raise ValueError("k must be a positive integer")
 
     return min(1.0, p * k)
@@ -70,11 +70,10 @@ def min_shuffles_to_pass(k: int, alpha: float = 0.05) -> int:
     permutation_pvalue). After adjusting for k hypotheses that becomes
     k / (n + 1). Return the smallest n for which that is strictly below alpha.
     """
-    if k < 1: 
+    if k < 1:
         raise ValueError("k must be at least 1")
     if alpha <= 0 or alpha >= 1:
         raise ValueError("alpha must be between 0 and 1")
     # Exact for alpha = 0.05. Float rounding can be off by one for some
     # values of alpha.
-    return (int(k/alpha))
-
+    return int(k / alpha)

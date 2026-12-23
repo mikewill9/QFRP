@@ -16,10 +16,10 @@ the class, and change the name in ``register_factor`` below.
 from __future__ import annotations
 
 from quantlab.data.dataset import MarketDataset
+from quantlab.exceptions import DataError
 from quantlab.research.factors.base import Factor
 from quantlab.research.factors.registry import register_factor
 from quantlab.types import WideFrame
-from quantlab.exceptions import DataError
 
 __all__ = ["FiftyTwoWeekHigh"]
 
@@ -33,7 +33,7 @@ class FiftyTwoWeekHigh(Factor):
         if window < 2:
             raise DataError("window must be at least 2")
         self.window = window
-        self.min_history = window 
+        self.min_history = window
 
     def compute(self, dataset: MarketDataset) -> WideFrame:
         self._require_history(dataset)
