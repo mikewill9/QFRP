@@ -19,6 +19,7 @@ from quantlab.data.dataset import MarketDataset
 from quantlab.research.factors.base import Factor
 from quantlab.research.factors.registry import register_factor
 from quantlab.types import WideFrame
+from quantlab.exceptions import DataError
 
 __all__ = ["FiftyTwoWeekHigh"]
 
@@ -29,12 +30,16 @@ class FiftyTwoWeekHigh(Factor):
     name = "high_52w"
 
     def __init__(self, window: int = 252) -> None:
-        # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part B)
-        raise NotImplementedError("FiftyTwoWeekHigh is not written yet: WORKBENCH_TODO.md part B")
+        if window < 2:
+            raise DataError("window must be at least 2")
+        self.window = window
+        self.min_history = window 
 
     def compute(self, dataset: MarketDataset) -> WideFrame:
-        # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part B)
-        raise NotImplementedError("FiftyTwoWeekHigh is not written yet: WORKBENCH_TODO.md part B")
+        self._require_history(dataset)
+        close = dataset.close
+        highest = close.rolling(self.window).max()
+        return close / highest
 
 
 # Makes the factor available to the experiment runner as factor = "high_52w".

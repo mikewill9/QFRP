@@ -27,7 +27,6 @@ def dataset_from_closes(closes: dict[str, list[float]]) -> MarketDataset:
     )
 
 
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason=">>> MICHAEL: delete this line once FiftyTwoWeekHigh is written")
 def test_hand_computed_three_bar_window():
     ds = dataset_from_closes({"AAA": [10, 12, 11, 9, 12], "BBB": [5, 5, 5, 5, 10]})
     scores = FiftyTwoWeekHigh(window=3).compute(ds)
@@ -44,3 +43,16 @@ def test_hand_computed_three_bar_window():
     assert scores.shape == ds.close.shape
     np.testing.assert_allclose(scores["AAA"].to_numpy(), expected_aaa, equal_nan=True)
     np.testing.assert_allclose(scores["BBB"].to_numpy(), expected_bbb, equal_nan=True)
+
+def test_future_prices_do_not_change_past_scores():
+    original = dataset_from_closes({"AAA": [10, 12, 11, 9, 12]})
+    changed = dataset_from_closes({"AAA": [10, 12, 11, 9, 50]})
+    before = FiftyTwoWeekHigh(window=3).compute(original)
+    after = FiftyTwoWeekHigh(window=3).compute(changed)
+    pd.testing.assert_frame_equal(before.iloc[:4], after.iloc[:4])
+
+def test_falling_stock_scores_by_hand():
+    ds = dataset_from_closes({"AAA": [10, 9, 8, 7, 6]})
+    scores = FiftyTwoWeekHigh(window=3).compute(ds)
+    expected = [np.nan, np.nan, 8/10, 7/9, 6/8]
+    np.testing.assert_allclose(scores["AAA"].to_numpy(), expected, equal_nan=True)
