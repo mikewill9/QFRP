@@ -64,7 +64,7 @@ def test_three_hypotheses_need_sixty_shuffles():
 
 
 def test_bad_inputs_raise():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="k must be at least 1"):
         min_shuffles_to_pass(0, alpha=0.05)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="alpha must be between 0 and 1"):
         min_shuffles_to_pass(1, alpha=0)
