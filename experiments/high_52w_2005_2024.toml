@@ -9,15 +9,15 @@
 # timestamp, before the result exists.
 
 # Ledger name for this experiment. Letters, digits, "_", "-" and "." only.
-name = ""
+name = "high_52w_2005_2024"
 
 # A registered factor name. List them with:
 #     python -c "import quantlab.backtest.pipeline as _; from quantlab.research import registered_factors; print(registered_factors())"
-factor = ""
+factor = "high_52w"
 
 # The dates to test. EITHER a named period ...
 #     "2005_2024", "2005_2009", "2010_2014", "2015_2019", "2020_2024"
-period = ""
+period = "2005_2024"
 # ... OR your own window (delete the 'period' line above and uncomment these):
 # start = "2012-01-01"
 # end   = "2016-12-31"
@@ -28,10 +28,4 @@ mode = "quick"
 
 # REQUIRED. One or two sentences, written before you run anything: what do
 # you expect to see, and why? The runner refuses to start while this is empty.
-hypothesis = ""
-
-name = "high_52w_2005_2024"
-factor = "high_52w"
-period = "2005_2024"
-mode = "quick"
 hypothesis = "I expect a Sharpe close to 0 that does not beat the shuffles because George and Hwang's paper found positive results but a later study found negative results in the later periods. Also, my momentum test gave a Sharpe of .02 over the same period, and I have a survivorship bias that will make this factor look worse."
