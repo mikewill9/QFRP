@@ -1,0 +1,32 @@
+{
+  "config": {
+    "base_seed": 20260927,
+    "end": "2024-12-31",
+    "factor": "high_52w",
+    "factor_params": "{\"min_history\": 252, \"window\": 252}",
+    "git_commit": "a0d03e6fc75bcbd9a94d1ad75e3ba5718c4e5615",
+    "git_dirty": false,
+    "hypothesis": "I expect a Sharpe close to 0 that does not beat the shuffles because George and Hwang's paper found positive results but a later study found negative results in the later periods. Also, my momentum test gave a Sharpe of .02 over the same period, and I have a survivorship bias that will make this factor look worse.",
+    "mode": "quick",
+    "n_shuffles": 200,
+    "n_symbols": 148,
+    "name": "high_52w_2005_2024",
+    "period": "2005_2024",
+    "source": "workbench",
+    "start": "2005-01-01"
+  },
+  "created_utc": "2026-12-23T02:51:42.257774+00:00",
+  "experiment": "high_52w_2005_2024",
+  "frames": [],
+  "metrics": {
+    "n_dropped": 0.0,
+    "p_value": 0.9900497512437811,
+    "seconds": 29.2,
+    "sharpe_1x": -0.5981036119527683,
+    "sharpe_2x": -0.6659029285921204,
+    "sharpe_3x": -0.7370523549754986,
+    "sharpe_gross": -0.5315668076811703
+  },
+  "run_id": "20261223T025142257774-cf7541c6",
+  "status": "completed"
+}
