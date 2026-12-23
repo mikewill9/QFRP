@@ -364,6 +364,90 @@ Any of these should stop a promotion to "result":
 
 ---
 
+## 4. Research workbench: first result and next-checkpoint candidates
+
+### First result: high_52w, 2005_2024 (quick screen, 2026-12-22)
+
+The first hypothesis to go through the workbench from the start: written
+down and committed (8743192) before the run, run once, logged in the
+ledger (87afe0c).
+
+| | |
+|---|---|
+| Factor | `high_52w`: close / highest close of the trailing 252 bars |
+| Period | 2005_2024 |
+| Mode | quick (200 shuffles), so the report is `SCREEN ONLY, cannot confirm` |
+| Gross Sharpe | -0.53 |
+| Raw p | 0.99 |
+| k | 56 (the 55 imported results plus this one) |
+| Universe | 148 names, survivors only |
+| Ledger entry | `results/experiments/high_52w_2005_2024/` |
+
+What p = 0.99 means: about 99% of the shuffled versions had a gross
+Sharpe at least as high as the real one. The real ranking did not just
+fail to beat random rankings, it did worse than almost all of them.
+
+**Prediction versus result.** The hypothesis predicted "a Sharpe close to
+0 that does not beat the shuffles".
+
+- Verdict: right. It did not beat the shuffles.
+- Magnitude: wrong. The prediction was near 0; the result was -0.53.
+
+**Likely cause: the survivors-only universe. This is a hypothesis, not a
+finding.** The stock list was chosen in 2026, so every name on it
+survived to 2026. A stock on the list that was far below its 52-week high
+at some point is, by construction, one that later recovered; the ones
+that kept falling and were delisted are not in the data. Stocks far from
+their highs are the ones this factor shorts, so in this data the stocks
+in the short leg later recovered, and shorting them lost money. Nothing
+here tests that explanation, and other explanations
+have not been ruled out. Testing it needs a universe that includes
+delisted stocks (first candidate below).
+
+**The sign was not flipped.** Betting the other way (long the stocks far
+from their highs) after seeing a negative Sharpe would be a new
+hypothesis chosen post hoc, meaning after looking at the result. It would
+be a new ledger entry and raise k, and it was not run. A quick screen
+cannot confirm anything in either direction. A flipped version could
+look strong for the same reason, the same concern applies to the Amihud
+result (docs/amihud_survivorship.md), and neither has been tested on a
+survivorship-free universe.
+
+No full run was made.
+
+### Next-checkpoint candidates
+
+Candidates only: none is started and none is agreed. In rough order of
+how much each limits the research.
+
+1. **Point-in-time universe with delisted stocks.** This is now the main
+   limit on every test. Each real-data result so far, including the one
+   above and the Amihud result, carries the same survivorship caveat, and
+   no amount of shuffling can remove it: the shuffle test checks for
+   luck, not for whether the universe was fair. It is data-gated: free
+   price sources carry no delisted names (Appendix A lists the options).
+2. **A full-mode shuffle count that scales with k.** Full mode is fixed
+   at 2,000 shuffles. The smallest p that n shuffles can produce is
+   1 / (n + 1), and after the Bonferroni adjustment it must still be
+   below 0.05, so 2,000 shuffles can pass only up to k = 100
+   (`min_shuffles_to_pass(100)` is 2,000; at k = 101 it is 2,020). k is
+   56 today. Past the cap, a full run can never pass and would tell us
+   nothing, so the shuffle count has to grow with k.
+3. **Show the adjusted p at today's k in `scripts/show_ledger.py`.** The
+   table shows raw p only. A raw p logged when k was small looks stronger
+   than it is once k has grown, and the adjusted value changes every time
+   a new hypothesis is added, so it has to be computed when the table is
+   printed rather than stored.
+4. **Add rebalance frequency and costs to the hypothesis identity when
+   they become configurable.** Today both are fixed in
+   `backtest/pipeline.py`, and two runs are the same hypothesis when
+   factor, factor_params, start and end match. If either becomes a config
+   field without joining that identity, re-tuning it until something
+   passes would not raise k. `count_hypotheses` is Michael's function, so
+   that change is his to write.
+
+---
+
 ## Appendix A — data quality: free sources, the point-in-time problem, and what paid data unlocks
 
 ### The point-in-time problem, precisely

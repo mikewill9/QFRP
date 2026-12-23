@@ -195,8 +195,8 @@ Rules:
   - a quick run reports `SCREEN ONLY, cannot confirm` and never a PASS;
   - a full run's verdict uses the Bonferroni-adjusted p with
     k = `count_hypotheses(ledger + this run)` and the app's bands
-    (`PASS_BELOW` 0.05, `FAIL_ABOVE` 0.20); while `count_hypotheses` is a
-    stub the result is `NO VERDICT`;
+    (`PASS_BELOW` 0.05, `FAIL_ABOVE` 0.20); `NO VERDICT` is the fallback
+    the runner kept from when `count_hypotheses` was a stub;
   - it warns when `n_shuffles < min_shuffles_to_pass(k)`;
   - a full run seeds exactly as `run_permutations.py` does (so it
     reproduces a shipped config's p-value); a quick run uses a separate
@@ -324,8 +324,8 @@ Rules:
   p = (count + 1) / (n + 1), `bonferroni_adjust(p, k)`. For the workbench:
   `count_hypotheses(runs) -> int` (distinct hypotheses in a ledger frame)
   and `min_shuffles_to_pass(k, alpha=0.05) -> int` (smallest n with
-  k / (n + 1) < alpha); both are stubs until Michael writes them
-  (WORKBENCH_TODO.md part A).
+  k / (n + 1) < alpha); both written by Michael (commits 9653725 and
+  d4b341f; AI_USAGE.md says who did which part).
 - `performance.py`: `periods_per_year(index)`, `cagr`, `annualized_vol`,
   `sharpe_ratio(rf)`, `sortino_ratio`, `calmar_ratio`, `hit_rate`,
   `skewness`, `kurtosis`, `turnover(weights)`,

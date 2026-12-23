@@ -1,26 +1,27 @@
-# Research workbench v1: what Michael writes by hand
+# Research workbench v1: Part 2, Michael's part (done)
 
-Checkpoint: workbench-cp1. Part 1 (the runner, the ledger, the registry, parallel shuffles) is written by Claude Code. Part 2 below is yours.
-Find every hole:  grep -rn ">>> MICHAEL" --include=*.py .
-Until A1 is written, a full run prints `NO VERDICT` and `scripts/show_ledger.py` cannot print k.
+Checkpoint: workbench-cp1. Part 1 (the runner, the ledger, the registry, parallel shuffles) was written by Claude Code. Part 2 below was Michael's, and it is finished: A, B and C are all done.
 
-## Suggested order
-1. src/quantlab/analytics/significance.py:61   A1  write count_hypotheses
-2. tests/test_significance_workbench.py:23     delete the xfail line, then add at least two tests of your own
-3. src/quantlab/analytics/significance.py:72   A2  write min_shuffles_to_pass
-4. tests/test_significance_workbench.py:38     delete the xfail line, then add at least two tests of your own
-5. src/quantlab/research/factors/high_52w.py:32 and :36   B  write the factor (`__init__` and `compute`)
-6. tests/test_factor_high_52w.py:30            delete the xfail line, then add at least two tests of your own
-7. experiments/                                C  write your first config, commit it, then run it
-Then: python3 -m pytest  (must be fully green, no xfail left), update AI_USAGE.md (see the bottom of this file), commit.
+## Status
 
-How the xfail lines work: each example test is marked "expected to fail" while its function is a stub. The moment your function works, pytest reports `XPASS(strict)` as a FAILURE. That is not a bug, it is the signal to delete the `@pytest.mark.xfail` line above that test.
+| Part | What | Commit |
+|---|---|---|
+| A1 | `count_hypotheses` and two more tests | 9653725 |
+| A2 | `min_shuffles_to_pass` and two more tests | d4b341f |
+| B | `FiftyTwoWeekHigh` (`__init__` and `compute`) and two more tests | 61e26fb |
+| C | config `experiments/high_52w_2005_2024.toml` committed before the run | 8743192 (a0d03e6 removed duplicate keys, hypothesis unchanged) |
+| C | quick screen run and logged in the ledger | 87afe0c |
+| - | style cleanup with ruff, no behavior change | caaf4be |
 
-If you get stuck: ask for ONE hint. You will get one hint, not the answer.
+No stub is left: there is no `NotImplementedError` body and no xfail test for any of these, and `scripts/show_ledger.py` prints k (56 after the first run).
+
+Who wrote which part of each item (Michael, with skeletons and hints from Claude chat) is recorded in AI_USAGE.md. The result of the first run is in docs/research_roadmap.md section 4.
+
+The sections below are the original instructions, kept as the record of what each item had to do and why. They are written as instructions because that is what they were; nothing in them is still pending.
 
 ---
 
-## A1. count_hypotheses(runs)
+## A1. count_hypotheses(runs) (done, 9653725)
 
 **What it must do.** You are given the ledger as a table, one row per run. Return how many different hypotheses are in it, as a plain `int`. Two rows are the SAME hypothesis when all four of these match: `factor`, `factor_params`, `start`, `end`. Nothing else matters: not `mode`, not `name`, not the wording of the hypothesis text, not the p-value. An empty table has zero hypotheses.
 
@@ -70,7 +71,7 @@ Rows 1 and 2 are one hypothesis (only the mode differs). Row 3 is a new one (dif
 
 ---
 
-## A2. min_shuffles_to_pass(k, alpha=0.05)
+## A2. min_shuffles_to_pass(k, alpha=0.05) (done, d4b341f)
 
 **What it must do.** Return the smallest number of shuffles n at which a result could still pass after the Bonferroni adjustment for k hypotheses. In your own `permutation_pvalue`, the best p-value that n shuffles can ever produce is 1 / (n + 1), which happens when no shuffle beats the real Sharpe. After adjusting for k hypotheses that best case becomes k / (n + 1). You need the smallest whole number n where k / (n + 1) is STRICTLY below alpha. Return an `int`. Reject bad inputs with `ValueError`, the same way `bonferroni_adjust` does (k below 1; alpha not strictly between 0 and 1).
 
@@ -116,7 +117,7 @@ Expected output: **20**. This is the example test. Before you write any code, do
 
 ---
 
-## B. One factor of your own: research/factors/high_52w.py
+## B. One factor of your own: research/factors/high_52w.py (done, 61e26fb)
 
 Default suggestion: 52-week-high proximity. You may pick a different idea; if you do, rename the file and the class, change the name inside `register_factor(...)` at the bottom of the file, and change the import line in `src/quantlab/research/factors/__init__.py`.
 
@@ -178,7 +179,9 @@ This is the example test (it also has a second stock that only ever rises, which
 
 ---
 
-## C. Your first experiment config
+## C. Your first experiment config (done, 8743192 and 87afe0c)
+
+**What was run.** `experiments/high_52w_2005_2024.toml`, `mode = "quick"`, once. Gross Sharpe -0.53, raw p 0.99, k = 56. The screen did not beat the shuffles and no full run was made. The write-up is in docs/research_roadmap.md section 4.
 
 **What to do.** Copy `experiments/TEMPLATE.toml` to a new file in `experiments/`, fill in every field, and COMMIT THE CONFIG BEFORE YOU RUN IT. Then run:
 
@@ -196,10 +199,10 @@ This is the example test (it also has a second stock that only ever rises, which
 
 ---
 
-## When you are done
-- `python3 -m pytest` is fully green with no xfail and no `>>> MICHAEL` left (`grep -rn ">>> MICHAEL" --include=*.py .`).
-- AI_USAGE.md: move the three Part 2 items from "stubs, not yet written" to "Hand-written (Michael)", with the commit hashes.
-- Commit with the "hand-written" tag in the message, as before.
+## Finishing checklist (all done)
+- `python3 -m pytest` is fully green with no xfail, and no stub marker is left in any `.py` file.
+- AI_USAGE.md records the three Part 2 items with their commit hashes. They are listed in their own section rather than under "Hand-written (Michael)", because Claude chat supplied skeletons and hints and the disclosure says so item by item.
+- The commits are tagged in their messages (see the Status table at the top).
 
 ## Decisions I made (Claude Code), for you to overrule
 - **Where the shared shuffle code lives:** `src/quantlab/backtest/permutation.py`. It imports `backtest.pipeline` and `backtest.strategy`, and the architecture rule says `analytics` may depend only on core, so it could not go next to your functions in `analytics/significance.py`.

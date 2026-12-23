@@ -33,8 +33,9 @@ The long-term goal is to demonstrate:
 Completed checkpoints:
 
 - Workbench CP1: research workbench v1 (runner, ledger, factor registry,
-  parallel shuffles). Part 2 of it is Michael's to write by hand; see
-  "Research Workbench v1" below and WORKBENCH_TODO.md.
+  parallel shuffles). Part 2 of it, Michael's part, is done too, and the
+  first experiment has been run; see "Research Workbench v1" below and
+  WORKBENCH_TODO.md.
 - Checkpoint 11: gradient boosting challenger in the factor research notebook
 - Checkpoint 10: ML combination wiring and general factor research notebook
 - Checkpoint 9: point-in-time universe expansion (roadmap Stage 4)
@@ -47,11 +48,13 @@ Completed checkpoints:
 - Checkpoint 2: research subsystem
 - Checkpoint 1: initial quantlab framework
 
-Latest state (2026-12-19): branch `workbench-cp1`, cut from master at
+Latest state (2026-12-22): branch `workbench-cp1`, cut from master at
 6dd5c1d ("Mark wording review done in AI_USAGE"). master, fluke-v3 and
 origin/master were all at 6dd5c1d when the branch was made, and the
 frontend (`app/ui/`) is on master. The workbench Part 1 checkpoint is
-commit 782a846; use `git log` for anything after it.
+commit 782a846. Part 2 is commits 9653725, d4b341f, 61e26fb, 8743192,
+a0d03e6, 87afe0c and caaf4be; the first experiment result is logged in
+87afe0c. Use `git log` for anything after that.
 
 Work after Checkpoint 11 is described in the "Post-Checkpoint 11",
 "Research Workbench v1" and "Congressional App Challenge scope" sections
@@ -76,11 +79,12 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (677 passed and 3 expected failures
-  as of workbench-cp1; the 3 xfails are the example tests for Michael's
-  Part 2 stubs and disappear as he writes them), `ruff check src scripts`,
-  `mypy` (74 source files). `ruff check tests` reports 5 findings in
-  tests/test_batch.py and tests/test_claims.py that predate workbench-cp1.
+- Validate with: `python -m pytest` (686 passed, no xfails, as of
+  2026-12-22 on the Mac, where the real cache is present; Part 1 ended at
+  677 passed and 3 xfails, and Part 2 turned those 3 into passes and
+  added 6 tests), `ruff check src scripts`, `mypy` (74 source files).
+  `ruff check tests` reports 5 findings in tests/test_batch.py and
+  tests/test_claims.py that predate workbench-cp1.
 - One test, `test_real_cache_reproduces_shipped_result`, needs the real
   2004-2024 price cache at `~/.quantlab/cache_2004_2024` and skips itself
   on a machine without it. Everything else is offline and synthetic.
@@ -769,8 +773,9 @@ Any AI session that changes code must keep this accurate: update
 AI_USAGE.md in the same change, and do not rewrite the three
 hand-written functions or their tests without Michael asking for it,
 because that would make the disclosure untrue. The same applies to the
-workbench Part 2 items (see "Research Workbench v1"): they are stubs for
-Michael to write, and an AI session must not fill them in.
+workbench Part 2 items (see "Research Workbench v1"): Michael wrote them,
+with skeletons and hints from Claude chat that AI_USAGE.md lists item by
+item, and an AI session must not rewrite them.
 
 
 ## Research Workbench v1 (checkpoint workbench-cp1)
@@ -852,8 +857,9 @@ use the synthetic source.
 - Full-run verdict: Bonferroni-adjusted p with k = the number of
   distinct hypotheses in the ledger including this run; PASS below 0.05,
   FAIL above 0.20, INCONCLUSIVE between (the app's bands; a test keeps
-  them equal). While `count_hypotheses` is still a stub a full run prints
-  `NO VERDICT`.
+  them equal). `NO VERDICT` is what a full run printed while
+  `count_hypotheses` was a stub; that code path is still there and
+  tested, but is no longer reached.
 - It warns, before the long part starts and again in the report, when
   the shuffle count can never reach significance at the current k.
 - Seeds: a full run uses the same recipe as run_permutations.py, so a
@@ -918,34 +924,67 @@ runner needs no edit.
 - Registering a factor does NOT add it to `PRICE_FACTOR_BUILDERS`, so the
   app menu and the 55-config grid stay as they are.
 
-### Part 2: hand-written by Michael (not done yet)
+### Part 2: Michael's part (done)
 
-Left as stubs marked `>>> MICHAEL` that raise `NotImplementedError`,
-each with one xfail(strict) example test. WORKBENCH_TODO.md explains
-each one (what it must do, why, a worked example, what to look up, the
-likely mistake, Python reminders, questions).
+Part 1 left these as stubs that raised `NotImplementedError`, each with
+one xfail(strict) example test. Michael has written all three, with
+skeletons and hints from Claude chat; AI_USAGE.md says who did what for
+each item. WORKBENCH_TODO.md keeps the original instructions as a record.
 
-- A. `count_hypotheses(runs)` and `min_shuffles_to_pass(k, alpha=0.05)`
-  in `src/quantlab/analytics/significance.py`.
-- B. One factor class in `src/quantlab/research/factors/` (default:
-  `FiftyTwoWeekHigh` in `high_52w.py`, registered as `high_52w`).
-- C. His first experiment config in `experiments/`, hypothesis included,
-  committed before it is run.
+- A. `count_hypotheses(runs)` (9653725) and
+  `min_shuffles_to_pass(k, alpha=0.05)` (d4b341f) in
+  `src/quantlab/analytics/significance.py`. The second returns
+  `int(k / alpha)`, which is exact for alpha = 0.05; a comment in the
+  code notes that float rounding can put it off by one for some other
+  values of alpha.
+- B. `FiftyTwoWeekHigh` in `src/quantlab/research/factors/high_52w.py`
+  (61e26fb), registered as `high_52w`: close divided by the highest close
+  of the trailing 252 bars, today included, NaN until a full window
+  exists. Its tests include a lookahead test.
+- C. `experiments/high_52w_2005_2024.toml`, committed with its hypothesis
+  before the run (8743192; a0d03e6 removed duplicate keys and left the
+  hypothesis unchanged).
+- caaf4be is a ruff style cleanup of these files with no behavior change.
 
-**Do not write these bodies, even partially.** If Michael is stuck, give
-one hint at a time. When he finishes, AI_USAGE.md moves them from
-"stubs, not yet written" to "Hand-written (Michael)".
+**Do not rewrite these bodies, their test values, the config or the
+ledger entry.** AI_USAGE.md describes them as Michael's work, and an AI
+rewrite would make that untrue.
 
-Tests added: 91 passing plus the 3 xfails (677 passed, 3 xfailed in
-total) across tests/test_backtest_permutation.py,
+Tests: the 3 xfails are gone and Michael added 6 tests (2 for each of
+`count_hypotheses`, `min_shuffles_to_pass` and `FiftyTwoWeekHigh`). The
+workbench tests are in tests/test_backtest_permutation.py,
 tests/test_backtest_workbench.py, tests/test_research_registry.py,
 tests/test_significance_workbench.py and tests/test_factor_high_52w.py.
 
+### First workbench result: high_52w, 2005_2024 (2026-12-22)
+
+One quick screen (200 shuffles), logged in
+`results/experiments/high_52w_2005_2024/` (commit 87afe0c):
+
+- gross Sharpe -0.53, raw p 0.99, k = 56
+- report: `SCREEN ONLY, cannot confirm`. No full run was made.
+- Prediction (written before the run): "a Sharpe close to 0 that does
+  not beat the shuffles". The verdict was right (it did not beat the
+  shuffles). The magnitude was wrong (predicted near 0, got -0.53).
+- Likely cause: the survivors-only universe. A stock on a 2026 list that
+  was far below its high must have recovered later. Those are the stocks
+  this factor shorts, so the stocks in the short leg later recovered and
+  shorting them lost money. **This is a hypothesis, not a finding**;
+  nothing has tested it.
+- Flipping the sign would be a new hypothesis chosen after seeing the
+  result (post hoc). It was not done.
+
+The full write-up is in docs/research_roadmap.md section 4.
+
 Known limits and things deliberately left out:
 
-- Full mode is fixed at 2,000 shuffles. Once k is large enough that
-  2,000 can no longer pass, the runner warns on every full run; a
-  higher-precision mode is the natural next step then.
+- Full mode is fixed at 2,000 shuffles, which can pass only while k is
+  at most 100 (`min_shuffles_to_pass(100)` is 2,000). k is 56 now. Past
+  100 the runner warns on every full run; a shuffle count that scales
+  with k is a next-checkpoint candidate (roadmap section 4).
+- The survivors-only universe is now the main limit on every test. A
+  point-in-time universe with delisted stocks is the first
+  next-checkpoint candidate.
 - Only the configuration (factor, parameters, dates) defines a
   hypothesis. Changing a constant in `pipeline.py` and rerunning would
   not raise k; the logged commit is the only trace.
@@ -957,9 +996,16 @@ Known limits and things deliberately left out:
 # Current Development Stage
 
 The current focus is the research workbench (checkpoint workbench-cp1).
-Part 1 is built and described in "Research Workbench v1" above. What
-remains is Part 2, which Michael writes by hand: follow WORKBENCH_TODO.md
-in the order A, B, C.
+Parts 1 and 2 are both done and described in "Research Workbench v1"
+above, and the first experiment has been run and logged. Nothing in
+WORKBENCH_TODO.md is pending.
+
+The next checkpoint has not been chosen. The candidates are listed in
+docs/research_roadmap.md section 4: a point-in-time universe with
+delisted stocks, a full-mode shuffle count that scales with k, the
+adjusted p at today's k in `scripts/show_ledger.py`, and adding rebalance
+frequency and costs to the hypothesis identity when they become
+configurable. Confirm with Michael before starting any of them.
 
 Rules for this stage:
 
@@ -1044,7 +1090,8 @@ notebooks/factor_research.ipynb with a config-selectable model
 11); the next model rung to compare there is stacked ensembles.
 
 docs/research_roadmap.md is the plan of record for research work after
-the app:
+the app. Its section 4 holds the first workbench result and the
+next-checkpoint candidates for the workbench. The later stages:
 
 - Stage 5 (next): sentiment / NLP — outlined only, DATA-GATED: it needs
   a genuinely point-in-time text source (SEC EDGAR full text is the free

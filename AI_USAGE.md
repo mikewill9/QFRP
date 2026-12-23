@@ -31,13 +31,18 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 
 - Research workbench v1, Part 1 (branch workbench-cp1): moving the shuffle code (rebalance_dates, shuffle_zscores, config_entropy, the cache check, PERIODS) from run_permutations.py into src/quantlab/backtest/permutation.py; parallel shuffles inside one config (null_distribution); the experiment runner (src/quantlab/backtest/workbench.py, scripts/run_experiment.py); the experiment ledger, the import of the 55 earlier permutation results into it, and scripts/show_ledger.py and scripts/import_permutation_history.py; the factor registry (src/quantlab/research/factors/registry.py); experiments/TEMPLATE.toml; WORKBENCH_TODO.md; and their tests (tests/test_backtest_permutation.py, tests/test_backtest_workbench.py, tests/test_research_registry.py). Claude Code also wrote the stubs, docstrings and one example test each for the Part 2 items below (tests/test_significance_workbench.py, tests/test_factor_high_52w.py).
 
-## Research workbench v1, Part 2: stubs, not yet written
+- Research workbench v1, wrap-up (branch workbench-cp1): added match= to the two pytest.raises(ValueError) calls in tests/test_significance_workbench.py so ruff PT011 passes (the inputs and the expected error type are unchanged); and the wrap-up edits to WORKBENCH_TODO.md, docs/research_roadmap.md, docs/architecture.md, PROJECT_HANDOFF.md and the Part 2 section below, written by Claude Code from Michael's notes.
 
-These are marked `>>> MICHAEL` and raise NotImplementedError. Michael writes them by hand (see WORKBENCH_TODO.md); when he has, this section moves to "Hand-written (Michael)" above with the commit hashes.
+## Research workbench v1, Part 2: written by Michael, with skeletons and hints from Claude chat
 
-- count_hypotheses and min_shuffles_to_pass in src/quantlab/analytics/significance.py, plus at least two tests each
-- The FiftyTwoWeekHigh factor (or a different factor of his choosing) in src/quantlab/research/factors/, plus at least two tests
-- His first experiment config in experiments/, including the hypothesis sentence
+Claude Code wrote the stubs, the docstrings and one example test per item (see Part 1 above). It did not write any of the bodies below. This is what happened for each item:
+
+- count_hypotheses in src/quantlab/analytics/significance.py (commit 9653725): Claude chat gave a 3-line skeleton with blanks; Michael filled it in. Two extra tests: skeletons from Claude chat, values by Michael.
+- min_shuffles_to_pass in the same file (commit d4b341f): Michael derived the formula int(k / alpha) by hand from worked tables, with hints from Claude chat. Input checks: skeleton from Claude chat, filled in by Michael. Claude chat found the float-rounding caveat. Two extra tests: skeletons from Claude chat, values by Michael.
+- FiftyTwoWeekHigh in src/quantlab/research/factors/high_52w.py (commit 61e26fb): skeletons from Claude chat for __init__ and compute, blanks filled in by Michael. Lookahead test and falling-stock test: skeletons from Claude chat, numbers hand-computed by Michael.
+- experiments/high_52w_2005_2024.toml (commit 8743192; a0d03e6 removed duplicate keys and left the hypothesis unchanged): hypothesis written by Michael. Claude chat reviewed it and suggested edits, including changing "negative" to "close to 0", which made the prediction less accurate (the gross Sharpe came out at -0.53).
+- Factor choice: the default suggested in WORKBENCH_TODO.md (written by Claude Code); literature check by Claude chat.
+- Style cleanup (commit caaf4be): ruff auto-fix, no behavior change.
 
 ## Drafted with Claude (chat), edited and approved by Michael
 
