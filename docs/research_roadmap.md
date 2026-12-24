@@ -417,8 +417,9 @@ No full run was made.
 
 ### Next-checkpoint candidates
 
-Candidates only: none is started and none is agreed. In rough order of
-how much each limits the research.
+In rough order of how much each limits the research. Candidates 2 and 3
+are checkpoint workbench-cp2 (Dec 2026); 1 and 4 are not started and not
+agreed.
 
 1. **Point-in-time universe with delisted stocks.** This is now the main
    limit on every test. Each real-data result so far, including the one
@@ -426,15 +427,18 @@ how much each limits the research.
    no amount of shuffling can remove it: the shuffle test checks for
    luck, not for whether the universe was fair. It is data-gated: free
    price sources carry no delisted names (Appendix A lists the options).
-2. **A full-mode shuffle count that scales with k.** Full mode is fixed
-   at 2,000 shuffles. The smallest p that n shuffles can produce is
+2. **A full-mode shuffle count that scales with k.** *(workbench-cp2: the
+   runner is built; the rule itself, `shuffles_for_full_run`, is Michael's
+   to write. It is 10 times the minimum needed to pass, never below
+   2,000.)* Before cp2, full mode was fixed at 2,000 shuffles. The smallest p that n shuffles can produce is
    1 / (n + 1), and after the Bonferroni adjustment it must still be
    below 0.05, so 2,000 shuffles can pass only up to k = 100
    (`min_shuffles_to_pass(100)` is 2,000; at k = 101 it is 2,020). k is
    56 today. Past the cap, a full run can never pass and would tell us
    nothing, so the shuffle count has to grow with k.
-3. **Show the adjusted p at today's k in `scripts/show_ledger.py`.** The
-   table shows raw p only. A raw p logged when k was small looks stronger
+3. **Show the adjusted p at today's k in `scripts/show_ledger.py`.**
+   *(Done in workbench-cp2, with a verdict column.)* Before cp2 the table
+   showed raw p only. A raw p logged when k was small looks stronger
    than it is once k has grown, and the adjusted value changes every time
    a new hypothesis is added, so it has to be computed when the table is
    printed rather than stored.

@@ -16,6 +16,8 @@
 ## Research ledger
 - **The ledger undercounts k.** The experiment ledger (`results/experiments/`) records every run made through `scripts/run_experiment.py`, plus the 55 permutation results imported from before it existed. But research done before the ledger existed was not all recorded: the notebook experiments, the earlier factor and parameter choices, the first (cost-biased) version of the shuffle test and the one-off "hold" shuffle check left no entries. The true number of hypotheses tried is higher than the k the ledger reports, so Bonferroni-adjusted p-values computed from it are too optimistic by an unknown amount.
 - **k counts configurations, not every choice.** Two runs are treated as the same hypothesis when the factor, its parameters and the dates match. Choices that are fixed in code rather than in the config (the universe, the 20% long/short split, monthly rebalancing, the normalization) are not part of that identity, so changing one of them and rerunning would not raise k. The logged git commit is the only record of such a change.
+- **A verdict in the ledger table is only as good as today's k.** `scripts/show_ledger.py` works out the adjusted p and verdict each time it prints, so a run that shows PASS today can stop passing after more hypotheses are logged. Older 2,000-shuffle runs cannot pass at all once k is above 100; from then on the table shows them as "too few shuffles".
+- **Repeating a full run is allowed.** The runner says so when a full run of the same hypothesis is already logged, but it does not stop you. A repeat does not raise k, so running one again until it passes would not be paid for.
 - **The 20,000-shuffle reruns are not in the ledger.** They retested configurations that are already counted.
 
 ## App

@@ -32,6 +32,10 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
+- Workbench CP2 (in progress): a full run's shuffle count grows with k,
+  and the ledger table shows adjusted p and verdict at today's k. Part 1
+  is built; Part 2 is one function Michael writes by hand. See "Workbench
+  checkpoint 2" below.
 - Workbench CP1: research workbench v1 (runner, ledger, factor registry,
   parallel shuffles). Part 2 of it, Michael's part, is done too, and the
   first experiment has been run; see "Research Workbench v1" below and
@@ -48,7 +52,11 @@ Completed checkpoints:
 - Checkpoint 2: research subsystem
 - Checkpoint 1: initial quantlab framework
 
-Latest state (2026-12-22): branch `workbench-cp1`, cut from master at
+Latest state (2026-12-23): branch `workbench-cp2`, cut from master at
+fc44812. `workbench-cp1` is merged: master, origin/master and
+workbench-cp1 were all at fc44812 when cp2 started.
+
+Before that: branch `workbench-cp1` was cut from master at
 6dd5c1d ("Mark wording review done in AI_USAGE"). master, fluke-v3 and
 origin/master were all at 6dd5c1d when the branch was made, and the
 frontend (`app/ui/`) is on master. The workbench Part 1 checkpoint is
@@ -79,10 +87,11 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (686 passed, no xfails, as of
-  2026-12-22 on the Mac, where the real cache is present; Part 1 ended at
-  677 passed and 3 xfails, and Part 2 turned those 3 into passes and
-  added 6 tests), `ruff check src scripts`, `mypy` (74 source files).
+- Validate with: `python -m pytest` (720 passed and 1 xfail as of
+  2026-12-23 on the Mac, where the real cache is present; the xfail is the
+  example test for Michael's cp2 stub, `shuffles_for_full_run`, and goes
+  away when he writes it; cp1 ended at 686 passed),
+  `ruff check src scripts`, `mypy` (74 source files).
   `ruff check tests` reports 5 findings in tests/test_batch.py and
   tests/test_claims.py that predate workbench-cp1.
 - One test, `test_real_cache_reproduces_shipped_result`, needs the real
@@ -850,21 +859,21 @@ use the synthetic source.
   before the cache is even checked.
 - `mode = "quick"` is 200 shuffles and prints
   `SCREEN ONLY, cannot confirm`. It never prints a PASS, whatever its
-  p-value. `mode = "full"` is 2,000 shuffles and is the only mode that
-  can give a verdict.
+  p-value. `mode = "full"` is the only mode that can give a verdict. It
+  was fixed at 2,000 shuffles in cp1; cp2 made the count grow with k.
 - The significance test is gross vs gross, exactly as in
   run_permutations.py. Sharpe at 1x/2x/3x costs is reported beside it.
 - Full-run verdict: Bonferroni-adjusted p with k = the number of
   distinct hypotheses in the ledger including this run; PASS below 0.05,
   FAIL above 0.20, INCONCLUSIVE between (the app's bands; a test keeps
-  them equal). `NO VERDICT` is what a full run printed while
-  `count_hypotheses` was a stub; that code path is still there and
-  tested, but is no longer reached.
+  them equal).
 - It warns, before the long part starts and again in the report, when
-  the shuffle count can never reach significance at the current k.
+  the shuffle count can never reach significance at the current k (since
+  cp2 only a quick run can be in that position).
 - Seeds: a full run uses the same recipe as run_permutations.py, so a
-  full run of a shipped (factor, period) reproduces its shipped p-value.
-  Verified on 2026-12-19 for st_reversal 2020_2024 (p = 0.05797..., all
+  2,000-shuffle full run of a shipped (factor, period) reproduced its
+  shipped p-value, and the first 2,000 shuffles of a longer one still
+  match. Verified on 2026-12-19 for st_reversal 2020_2024 (p = 0.05797..., all
   2,000 null Sharpes identical). A quick run draws from a separate seed
   stream, so the confirming run is checked against shuffles the screen
   never saw.
@@ -978,10 +987,9 @@ The full write-up is in docs/research_roadmap.md section 4.
 
 Known limits and things deliberately left out:
 
-- Full mode is fixed at 2,000 shuffles, which can pass only while k is
-  at most 100 (`min_shuffles_to_pass(100)` is 2,000). k is 56 now. Past
-  100 the runner warns on every full run; a shuffle count that scales
-  with k is a next-checkpoint candidate (roadmap section 4).
+- Full mode was fixed at 2,000 shuffles, which can pass only while k is
+  at most 100 (`min_shuffles_to_pass(100)` is 2,000). Checkpoint 2 below
+  replaces the fixed count.
 - The survivors-only universe is now the main limit on every test. A
   point-in-time universe with delisted stocks is the first
   next-checkpoint candidate.
@@ -993,19 +1001,66 @@ Known limits and things deliberately left out:
 - ML walk-forward runs in the notebook do not go through the ledger.
 
 
+## Workbench checkpoint 2 (workbench-cp2, in progress)
+
+Why: 2,000 shuffles can pass only up to k = 100, and well before that a
+pass depends on luck, because at k = 56 a single shuffle that beats the
+factor is enough to stop it passing. So the shuffle count now grows with
+the number of hypotheses tried.
+
+Part 1 (Claude Code, done), all in `src/quantlab/backtest/workbench.py`
+and `scripts/show_ledger.py`:
+
+- A full run does `shuffles_for_full_run(k)` shuffles, where k counts the
+  run about to start. The number is worked out once, printed, and logged
+  before the first backtest. No result can change it. Quick runs stay at
+  200.
+- Shuffle i still uses child seed i, so the first 2,000 shuffles of a
+  longer run are the old 2,000. Tested at the real counts (2,000 and
+  11,200) on the seeds, and on small real backtests. Also checked by hand
+  on real prices on 2026-12-23: st_reversal 2020_2024 (first 896) and
+  2005_2024 (first 384) match the shipped files exactly.
+- A full run is logged as `full` whatever its count. The history import
+  now labels any result with 2,000 or more shuffles `full` (it used to
+  need exactly 2,000).
+- If a completed full run of the same hypothesis is already in the ledger,
+  the runner prints its date, count and raw p before starting. It does not
+  refuse or ask. "Same" is decided by `count_hypotheses` itself.
+- `scripts/show_ledger.py` has two new columns, `adj_p` and `verdict`, at
+  today's k. They are computed when printed and never stored. Quick runs
+  show `screen`. A run with fewer than `min_shuffles_to_pass(k)` shuffles
+  shows `too few shuffles` instead of FAIL. At k = 56 the table has 2 PASS
+  (Amihud 2005_2024 and 2005_2009, which carry the survivorship caveat),
+  2 INCONCLUSIVE, 51 FAIL and 1 screen.
+- The `NO VERDICT` path and the "not written yet" messages for cp1's
+  functions are gone.
+
+Part 2 (Michael, not written yet): `shuffles_for_full_run(k)` in
+`src/quantlab/analytics/significance.py`. The rule is 10 times the
+minimum needed to pass, never below 2,000. **Do not write its body, even
+partially.** Until it exists a full run refuses to start and logs nothing.
+WORKBENCH_TODO.md part D explains it, and one strict xfail test is waiting
+for it.
+
+Estimated time of a full run at k = 56 (11,200 shuffles) on the Mac with
+16 workers: about 6 minutes for a 5-year period and about 21 minutes for
+the 20-year one. These are extrapolated from timed samples (896 and 384
+shuffles, st_reversal), not from complete runs. The same method gives 1.0
+minute for 2,000 shuffles over 5 years, which matches the 62.7 s measured
+in cp1.
+
+
 # Current Development Stage
 
-The current focus is the research workbench (checkpoint workbench-cp1).
-Parts 1 and 2 are both done and described in "Research Workbench v1"
-above, and the first experiment has been run and logged. Nothing in
-WORKBENCH_TODO.md is pending.
+The current focus is the research workbench (checkpoint workbench-cp2,
+described just above). Part 1 is built. What remains is Part 2, which
+Michael writes by hand: WORKBENCH_TODO.md part D.
 
-The next checkpoint has not been chosen. The candidates are listed in
-docs/research_roadmap.md section 4: a point-in-time universe with
-delisted stocks, a full-mode shuffle count that scales with k, the
-adjusted p at today's k in `scripts/show_ledger.py`, and adding rebalance
-frequency and costs to the hypothesis identity when they become
-configurable. Confirm with Michael before starting any of them.
+What comes after cp2 has not been chosen. The remaining candidates in
+docs/research_roadmap.md section 4 are a point-in-time universe with
+delisted stocks, and adding rebalance frequency and costs to the
+hypothesis identity when they become configurable. Confirm with Michael
+before starting either.
 
 Rules for this stage:
 

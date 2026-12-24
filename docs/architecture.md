@@ -183,7 +183,8 @@ Rules:
 - Research workbench (`workbench.py`; wrapper `scripts/run_experiment.py`):
   `load_config(path)` / `parse_config(mapping) -> ExperimentConfig` reads a
   TOML config with fields `name`, `factor`, `period` OR `start`+`end`,
-  `mode` (`"quick"` = 200 shuffles, `"full"` = 2000) and `hypothesis`
+  `mode` (`"quick"` = 200 shuffles, `"full"` = as many as
+  `shuffles_for_full_run(k)` says) and `hypothesis`
   (required; a blank one is refused). `run_experiment(config, dataset,
   tracker, *, workers, base_seed, repo_dir, echo) -> ExperimentResult`
   takes the dataset as an argument (tests inject the synthetic market; the
@@ -195,17 +196,27 @@ Rules:
   - a quick run reports `SCREEN ONLY, cannot confirm` and never a PASS;
   - a full run's verdict uses the Bonferroni-adjusted p with
     k = `count_hypotheses(ledger + this run)` and the app's bands
-    (`PASS_BELOW` 0.05, `FAIL_ABOVE` 0.20); `NO VERDICT` is the fallback
-    the runner kept from when `count_hypotheses` was a stub;
-  - it warns when `n_shuffles < min_shuffles_to_pass(k)`;
-  - a full run seeds exactly as `run_permutations.py` does (so it
-    reproduces a shipped config's p-value); a quick run uses a separate
-    seed stream;
+    (`PASS_BELOW` 0.05, `FAIL_ABOVE` 0.20);
+  - a full run's shuffle count is worked out once from that same k, then
+    printed and logged before the first backtest; nothing after that can
+    change it. While `shuffles_for_full_run` is a stub a full run raises
+    `ConfigError` and nothing is logged; a count below
+    `min_shuffles_to_pass(k)` raises `BacktestError`;
+  - it warns when a quick run could never pass at k, and when a completed
+    full run of the same hypothesis is already in the ledger (it does not
+    refuse the rerun);
+  - a full run seeds exactly as `run_permutations.py` does, so its first
+    2,000 shuffles are the shipped 2,000 for a shipped config; a quick run
+    uses a separate seed stream;
   - unknown factor, a window outside the data, or too little warm-up for
     the factor's `min_history` raise `ConfigError` before anything is
     logged; a run that crashes after starting is logged as `failed`.
 - Ledger (same module): `ledger_frame(tracker)` (one row per completed
-  run, columns `LEDGER_COLUMNS`), `format_ledger(frame)`,
+  run, columns `LEDGER_COLUMNS`), `ledger_verdicts(frame, k)` (adjusted p
+  and verdict of every row at the k passed in; computed for display, never
+  stored; quick runs are `screen`, and a run with fewer shuffles than
+  `min_shuffles_to_pass(k)` is `too few shuffles`, not FAIL),
+  `format_ledger(frame, k=...)`,
   `import_permutation_results(tracker, paths, repo_dir=...)` (idempotent
   import of `run_permutations.py` JSONs as history), `git_state(repo_dir,
   exclude)` (commit and dirty flag; the ledger directory is excluded from
@@ -326,6 +337,8 @@ Rules:
   and `min_shuffles_to_pass(k, alpha=0.05) -> int` (smallest n with
   k / (n + 1) < alpha); both written by Michael (commits 9653725 and
   d4b341f; AI_USAGE.md says who did which part).
+  `shuffles_for_full_run(k) -> int` (10 times that minimum, never below
+  2,000) is a stub until Michael writes it (WORKBENCH_TODO.md part D).
 - `performance.py`: `periods_per_year(index)`, `cagr`, `annualized_vol`,
   `sharpe_ratio(rf)`, `sortino_ratio`, `calmar_ratio`, `hit_rate`,
   `skewness`, `kurtosis`, `turnover(weights)`,
