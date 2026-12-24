@@ -82,9 +82,9 @@ A simpler correct model is better than a complicated unreliable one.
 
 ## Current Development Stage
 
-The current focus is the research workbench (checkpoint workbench-cp2,
-started Dec 2026; cp1 is done): one command takes a small config file, runs the
-backtest plus the permutation test, and logs the run permanently.
+The current focus is the research workbench (checkpoints workbench-cp1 and
+workbench-cp2, Dec 2026, both done): one command takes a small config file,
+runs the backtest plus the permutation test, and logs the run permanently.
 
 - `scripts/run_experiment.py <config.toml>` and the logic behind it in
   `src/quantlab/backtest/workbench.py`
@@ -94,15 +94,14 @@ backtest plus the permutation test, and logs the run permanently.
 
 Michael is the only user. There is no web UI for the workbench.
 
-cp2 makes a full run's shuffle count grow with k. The runner side is
-built. `shuffles_for_full_run` in `analytics/significance.py` is a stub
-that Michael writes by hand (WORKBENCH_TODO.md part D): do not write its
-body, even partially. Full runs refuse to start until he has.
+A full run's shuffle count grows with k (`shuffles_for_full_run`). The
+next checkpoint is not chosen yet; the candidates are in
+docs/research_roadmap.md section 4.
 
-Part of cp1 is Michael's own work and must stay that way. It is finished
-(WORKBENCH_TODO.md has the status, AI_USAGE.md records who did which
-part): `count_hypotheses` and `min_shuffles_to_pass` in
-`analytics/significance.py`, the `FiftyTwoWeekHigh` factor in
+Part of the workbench is Michael's own work and must stay that way. It is
+finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
+which part): `count_hypotheses`, `min_shuffles_to_pass` and
+`shuffles_for_full_run` in `analytics/significance.py`, the `FiftyTwoWeekHigh` factor in
 `research/factors/high_52w.py`, and his first experiment config,
 `experiments/high_52w_2005_2024.toml`. Do not rewrite those bodies, their
 test values, the config or its ledger entry, even partially. On any

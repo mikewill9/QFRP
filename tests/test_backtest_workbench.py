@@ -1,10 +1,10 @@
 """The research workbench: config, runner, ledger. All on synthetic data.
 
 The hypothesis count and the shuffle counts come from three functions in
-analytics/significance.py that Michael writes. Tests here replace them with
+analytics/significance.py that Michael wrote. Tests here replace them with
 fixed fakes (the ``few_shuffles`` and ``multiple_testing`` fixtures), so
-runs stay small and this file passes both before and after he writes
-``shuffles_for_full_run``.
+runs stay small. The real functions are tested in
+tests/test_significance_workbench.py.
 """
 
 from __future__ import annotations

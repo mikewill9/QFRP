@@ -80,8 +80,9 @@ def min_shuffles_to_pass(k: int, alpha: float = 0.05) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Research workbench, part D (checkpoint workbench-cp2): a stub for Michael to
-# write by hand. Full runs refuse to start until it is written.
+# Research workbench, part D (checkpoint workbench-cp2): completed by Michael
+# (AI_USAGE.md records who did which part). WORKBENCH_TODO.md explains why the
+# bare minimum is not enough. The experiment runner calls this for full runs.
 # ---------------------------------------------------------------------------
 def shuffles_for_full_run(k: int) -> int:
     """How many shuffles a full run does when the ledger holds k hypotheses.

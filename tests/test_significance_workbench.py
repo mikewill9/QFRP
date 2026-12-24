@@ -1,14 +1,13 @@
-"""Tests for count_hypotheses and min_shuffles_to_pass (WORKBENCH_TODO.md part A).
+"""Tests for the three workbench functions in analytics/significance.py.
 
-The first two tests, one per function, were written by Claude Code. Each
-is the worked example from WORKBENCH_TODO.md turned into a test. The
-other four are Michael's: skeletons from Claude chat, values worked out
-by hand (AI_USAGE.md has the details).
+count_hypotheses and min_shuffles_to_pass (WORKBENCH_TODO.md part A): the
+first two tests, one per function, were written by Claude Code. Each is
+the worked example from WORKBENCH_TODO.md turned into a test. The next
+four are Michael's: skeletons from Claude chat, values worked out by hand.
 
-The last test is Claude Code's example for shuffles_for_full_run (part D),
-which Michael has not written yet. It is xfail(strict): once the function
-works, pytest reports XPASS(strict) as a FAILURE, which is the signal to
-delete the ``@pytest.mark.xfail`` line above it.
+shuffles_for_full_run (part D): the k = 56 test was written by Claude
+Code. The last two are Michael's, adapted from his own earlier tests with
+guidance from Claude chat. AI_USAGE.md has the details.
 """
 
 from __future__ import annotations

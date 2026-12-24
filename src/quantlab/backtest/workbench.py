@@ -573,9 +573,9 @@ def _hypothesis_count(ledger: pd.DataFrame, candidate: Mapping[str, Any]) -> int
 def _planned_shuffles(mode: str, k: int, needed: int) -> int:
     """How many shuffles this run will do. Decided once, before any of them runs.
 
-    A full run is refused (ConfigError) while ``shuffles_for_full_run`` is a
-    stub. It is also stopped if that function asks for fewer than ``needed``,
-    because such a run could never pass.
+    A full run is stopped if ``shuffles_for_full_run`` asks for fewer than
+    ``needed``, because such a run could never pass. It is refused
+    (ConfigError) if that function raises NotImplementedError.
     """
     if mode != "full":
         return QUICK_SHUFFLES

@@ -135,7 +135,8 @@ Rules:
   registered by `backtest.pipeline` from `PRICE_FACTOR_BUILDERS`; a newly
   registered factor is NOT added to that dict.
 - `research.factors.high_52w.FiftyTwoWeekHigh(window)`: registered as
-  `high_52w`. A stub until Michael writes it (WORKBENCH_TODO.md part B).
+  `high_52w`; close / highest close of the trailing `window` bars, today
+  included. Written by Michael (commit 61e26fb).
 
 ### 4.3 backtest (complete)
 
@@ -199,9 +200,8 @@ Rules:
     (`PASS_BELOW` 0.05, `FAIL_ABOVE` 0.20);
   - a full run's shuffle count is worked out once from that same k, then
     printed and logged before the first backtest; nothing after that can
-    change it. While `shuffles_for_full_run` is a stub a full run raises
-    `ConfigError` and nothing is logged; a count below
-    `min_shuffles_to_pass(k)` raises `BacktestError`;
+    change it. A count below `min_shuffles_to_pass(k)` raises
+    `BacktestError` and nothing is logged;
   - it warns when a quick run could never pass at k, and when a completed
     full run of the same hypothesis is already in the ledger (it does not
     refuse the rerun);
@@ -338,7 +338,7 @@ Rules:
   k / (n + 1) < alpha); both written by Michael (commits 9653725 and
   d4b341f; AI_USAGE.md says who did which part).
   `shuffles_for_full_run(k) -> int` (10 times that minimum, never below
-  2,000) is a stub until Michael writes it (WORKBENCH_TODO.md part D).
+  2,000) was written by Michael too (commit 81230b6).
 - `performance.py`: `periods_per_year(index)`, `cagr`, `annualized_vol`,
   `sharpe_ratio(rf)`, `sortino_ratio`, `calmar_ratio`, `hit_rate`,
   `skewness`, `kurtosis`, `turnover(weights)`,

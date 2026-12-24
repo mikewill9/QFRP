@@ -1,16 +1,14 @@
-# Research workbench: what Michael writes by hand
+# Research workbench: Michael's parts (all done)
 
-**One thing is waiting for you: part D, `shuffles_for_full_run(k)`, for checkpoint workbench-cp2.** It comes first below. Parts A, B and C (workbench-cp1) are done and follow it as a record.
-
-Find the hole:  grep -rn ">>> MICHAEL" --include=*.py .
+Nothing here is pending. Part D (checkpoint workbench-cp2) comes first, then parts A, B and C (workbench-cp1). The instructions are kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
 
 ---
 
-## D. shuffles_for_full_run(k) (waiting for you)
+## D. shuffles_for_full_run(k) (done, 81230b6)
 
-Where: the last function in `src/quantlab/analytics/significance.py`. Until it is written, a full run refuses to start. Quick runs and `scripts/show_ledger.py` work as normal.
+Where: the last function in `src/quantlab/analytics/significance.py`. Full runs now use it to choose their shuffle count. The same commit added two more tests (k = 5 and the bad input k = 0).
 
-**What it does.** It answers one question: how many shuffles should a full run do, now that k hypotheses have been tried? The rule is yours: 10 times the minimum needed to pass at that k, and never below 2,000. It takes k and returns a whole number (`int`). You already wrote the function that knows the minimum (A2).
+**What it does.** It answers one question: how many shuffles should a full run do, now that k hypotheses have been tried? The rule, which came from Claude chat: 10 times the minimum needed to pass at that k, and never below 2,000. It takes k and returns a whole number (`int`). You already wrote the function that knows the minimum (A2).
 
 **Why the bare minimum is not enough.** The minimum only makes a pass *possible*. At k = 56 it is 1,120 shuffles, and there a factor passes only if not one of the 1,120 shuffles beats it:
 
@@ -30,15 +28,11 @@ So one lucky shuffle decides everything. Take a factor that is really good: only
 
 This is the example test.
 
-**The likely mistake.** Getting the "never below 2,000" part backwards, so that 2,000 becomes the most a run can do instead of the least. The two versions agree for some k and not for others, so check yours by hand at one small k and one large k. The example test only covers the large side.
+**The likely mistake.** Getting the "never below 2,000" part backwards, so that 2,000 becomes the most a run can do instead of the least. The two versions agree for some k and not for others, so check by hand at one small k and one large k. The example test covers the large side (k = 56) and your own test covers the small side (k = 5).
 
 **You should be able to answer.**
 1. At k = 1 your function and the bare minimum give very different numbers. What are they, and up to which k does the 2,000 rule decide the answer?
 2. The number is fixed before the first shuffle runs. Suppose instead you looked at the p-value after 2,000 shuffles and added more only when it was just short of passing. Why would that make your passes worth less?
-
-**When it works.** pytest will report `XPASS(strict)` as a failure for `test_full_run_at_56_hypotheses_does_11200_shuffles` in `tests/test_significance_workbench.py`. That is the signal to delete the `@pytest.mark.xfail(...)` marker above it. A hand-computed test of your own at a small k is worth adding, for the reason above. Then update AI_USAGE.md with who did what.
-
-If you get stuck: ask for ONE hint. You will get one hint, not the answer.
 
 ---
 

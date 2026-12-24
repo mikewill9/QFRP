@@ -32,9 +32,9 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
-- Workbench CP2 (in progress): a full run's shuffle count grows with k,
-  and the ledger table shows adjusted p and verdict at today's k. Part 1
-  is built; Part 2 is one function Michael writes by hand. See "Workbench
+- Workbench CP2: a full run's shuffle count grows with k, and the ledger
+  table shows adjusted p and verdict at today's k. Part 2, Michael's
+  function `shuffles_for_full_run`, is done too. See "Workbench
   checkpoint 2" below.
 - Workbench CP1: research workbench v1 (runner, ledger, factor registry,
   parallel shuffles). Part 2 of it, Michael's part, is done too, and the
@@ -54,7 +54,9 @@ Completed checkpoints:
 
 Latest state (2026-12-23): branch `workbench-cp2`, cut from master at
 fc44812. `workbench-cp1` is merged: master, origin/master and
-workbench-cp1 were all at fc44812 when cp2 started.
+workbench-cp1 were all at fc44812 when cp2 started. Part 1 is commits
+c8ca27b (code) and 3652016 (docs); Part 2 is 81230b6. Use `git log` for
+anything after that.
 
 Before that: branch `workbench-cp1` was cut from master at
 6dd5c1d ("Mark wording review done in AI_USAGE"). master, fluke-v3 and
@@ -62,7 +64,7 @@ origin/master were all at 6dd5c1d when the branch was made, and the
 frontend (`app/ui/`) is on master. The workbench Part 1 checkpoint is
 commit 782a846. Part 2 is commits 9653725, d4b341f, 61e26fb, 8743192,
 a0d03e6, 87afe0c and caaf4be; the first experiment result is logged in
-87afe0c. Use `git log` for anything after that.
+87afe0c.
 
 Work after Checkpoint 11 is described in the "Post-Checkpoint 11",
 "Research Workbench v1" and "Congressional App Challenge scope" sections
@@ -87,10 +89,9 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (720 passed and 1 xfail as of
-  2026-12-23 on the Mac, where the real cache is present; the xfail is the
-  example test for Michael's cp2 stub, `shuffles_for_full_run`, and goes
-  away when he writes it; cp1 ended at 686 passed),
+- Validate with: `python -m pytest` (723 passed, no xfails, as of
+  2026-12-23 on the Mac, where the real cache is present; cp1 ended at 686
+  passed),
   `ruff check src scripts`, `mypy` (74 source files).
   `ruff check tests` reports 5 findings in tests/test_batch.py and
   tests/test_claims.py that predate workbench-cp1.
@@ -1001,7 +1002,7 @@ Known limits and things deliberately left out:
 - ML walk-forward runs in the notebook do not go through the ledger.
 
 
-## Workbench checkpoint 2 (workbench-cp2, in progress)
+## Workbench checkpoint 2 (workbench-cp2, done)
 
 Why: 2,000 shuffles can pass only up to k = 100, and well before that a
 pass depends on luck, because at k = 56 a single shuffle that beats the
@@ -1035,12 +1036,15 @@ and `scripts/show_ledger.py`:
 - The `NO VERDICT` path and the "not written yet" messages for cp1's
   functions are gone.
 
-Part 2 (Michael, not written yet): `shuffles_for_full_run(k)` in
-`src/quantlab/analytics/significance.py`. The rule is 10 times the
-minimum needed to pass, never below 2,000. **Do not write its body, even
-partially.** Until it exists a full run refuses to start and logs nothing.
-WORKBENCH_TODO.md part D explains it, and one strict xfail test is waiting
-for it.
+Part 2 (Michael, done, 81230b6): `shuffles_for_full_run(k)` in
+`src/quantlab/analytics/significance.py`, plus two more tests. The rule is
+10 times the minimum needed to pass, never below 2,000, so k = 5 gives
+2,000 shuffles and k = 56 gives 11,200. The rule and the skeleton came
+from Claude chat; AI_USAGE.md says who did which part. **Do not rewrite
+its body or test values.** WORKBENCH_TODO.md part D keeps the explanation.
+
+No full run has been made through the workbench yet: every `full` entry in
+the ledger is imported history with 2,000 shuffles.
 
 Estimated time of a full run at k = 56 (11,200 shuffles) on the Mac with
 16 workers: about 6 minutes for a 5-year period and about 21 minutes for
@@ -1052,9 +1056,9 @@ in cp1.
 
 # Current Development Stage
 
-The current focus is the research workbench (checkpoint workbench-cp2,
-described just above). Part 1 is built. What remains is Part 2, which
-Michael writes by hand: WORKBENCH_TODO.md part D.
+The current focus is the research workbench. Checkpoint workbench-cp2,
+described just above, is done, and nothing in WORKBENCH_TODO.md is
+pending.
 
 What comes after cp2 has not been chosen. The remaining candidates in
 docs/research_roadmap.md section 4 are a point-in-time universe with

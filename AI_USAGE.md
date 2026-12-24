@@ -33,11 +33,18 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 
 - Research workbench v1, wrap-up (branch workbench-cp1): added match= to the two pytest.raises(ValueError) calls in tests/test_significance_workbench.py so ruff PT011 passes (the inputs and the expected error type are unchanged); and the wrap-up edits to WORKBENCH_TODO.md, docs/research_roadmap.md, docs/architecture.md, PROJECT_HANDOFF.md and the Part 2 section below, written by Claude Code from Michael's notes; and stale comments and docstrings (the "stubs", "Michael writes this" and xfail wording) updated in src/quantlab/analytics/significance.py, src/quantlab/research/factors/high_52w.py, tests/test_significance_workbench.py, tests/test_factor_high_52w.py and CLAUDE.md, with no code changes.
 
-- Research workbench checkpoint workbench-cp2, Part 1 (branch workbench-cp2): the full-run shuffle count taken from shuffles_for_full_run(k) and fixed before the run starts, the message when a full run is already logged, the "full" label for imported runs above 2,000 shuffles, and the adjusted p and verdict columns at today's k (src/quantlab/backtest/workbench.py, scripts/run_experiment.py, scripts/show_ledger.py, experiments/TEMPLATE.toml); removal of the old "not written yet" fallbacks; their tests (tests/test_backtest_workbench.py); and the doc updates. Claude Code also wrote the stub, docstring, example test and WORKBENCH_TODO.md part D for shuffles_for_full_run, but not its body. The specification, including the "10 times the minimum, never below 2,000" rule, is Michael's.
+- Research workbench checkpoint workbench-cp2, Part 1 (branch workbench-cp2): the full-run shuffle count taken from shuffles_for_full_run(k) and fixed before the run starts, the message when a full run is already logged, the "full" label for imported runs above 2,000 shuffles, and the adjusted p and verdict columns at today's k (src/quantlab/backtest/workbench.py, scripts/run_experiment.py, scripts/show_ledger.py, experiments/TEMPLATE.toml); removal of the old "not written yet" fallbacks; their tests (tests/test_backtest_workbench.py); and the doc updates. Claude Code also wrote the stub, docstring, example test and WORKBENCH_TODO.md part D for shuffles_for_full_run, but not its body. The "10 times the minimum, never below 2,000" rule came from Claude chat (see the cp2 Part 2 section below).
 
-## Research workbench cp2, Part 2: a stub, not yet written
+- Research workbench cp2, wrap-up (branch workbench-cp2): the edits that mark shuffles_for_full_run as written, in the docs and in comments and docstrings (src/quantlab/analytics/significance.py, src/quantlab/backtest/workbench.py, tests/test_significance_workbench.py, tests/test_backtest_workbench.py), written by Claude Code from Michael's notes. No function body or test value changed.
 
-shuffles_for_full_run in src/quantlab/analytics/significance.py is marked `>>> MICHAEL` and raises NotImplementedError. Michael writes it by hand (WORKBENCH_TODO.md part D). When he has, this section should say what happened and give the commit hash.
+## Research workbench cp2, Part 2: written by Michael, with the rule, a skeleton and guidance from Claude chat
+
+shuffles_for_full_run in src/quantlab/analytics/significance.py (commit 81230b6). Claude Code wrote the stub, the docstring and the k = 56 example test, not the body.
+
+- The rule (10 times the minimum, floor of 2,000) came from Claude chat.
+- Michael worked the k = 5 and k = 56 examples by hand, with corrections from Claude chat.
+- The body: the two-line skeleton came from Claude chat and Michael filled it in.
+- Two extra tests (the 2,000 floor at k = 5, and the bad input k = 0): Michael wrote both by adapting his own earlier tests, with guidance from Claude chat on what to change.
 
 ## Research workbench v1, Part 2: written by Michael, with skeletons and hints from Claude chat
 
@@ -67,7 +74,7 @@ Claude Code wrote the stubs, the docstrings and one example test per item (see P
 ## Methodology decisions (made by Michael after reviewing options with Claude)
 
 - Zero-cost significance test, Bonferroni correction, verdict cutoffs, dropping roll_spread, featuring the survivorship result
-- Research workbench v1: the specification (a required hypothesis, quick runs as a screen that can never pass, a committed ledger, which parts are hand-written) was written by Michael. Design choices Claude Code made inside that specification are listed for his review at the end of WORKBENCH_TODO.md
+- Research workbench, checkpoints workbench-cp1 and workbench-cp2: the specifications (prompts) were drafted by Claude chat. Michael set the direction (a research platform for his own use), chose among the options, and approved each commit. The cp1 specification covered a required hypothesis, quick runs as a screen that can never pass, a committed ledger, and which parts are hand-written. Design choices Claude Code made inside it are listed for Michael's review at the end of WORKBENCH_TODO.md
 
 Bhavik's Work Documentation
 
