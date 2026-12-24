@@ -76,11 +76,16 @@ def test_bad_inputs_raise():
         min_shuffles_to_pass(1, alpha=0)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=NotImplementedError,
-    reason=">>> MICHAEL: delete this marker once shuffles_for_full_run is written",
-)
 def test_full_run_at_56_hypotheses_does_11200_shuffles():
     # k = 56: the minimum needed to pass is 1,120, and 10 times that is 11,200.
     assert shuffles_for_full_run(56) == 11_200
+
+
+def test_small_k_uses_the_2000_floor():
+    # k = 5, min shuffles = 100, * 10 = 1000, 1000<2000 -> 2000 shuffles
+    assert shuffles_for_full_run(5) == 2000
+
+
+def test_bad_inputs_raise_shuffles():
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        shuffles_for_full_run(0)

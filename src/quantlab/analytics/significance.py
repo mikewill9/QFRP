@@ -89,5 +89,5 @@ def shuffles_for_full_run(k: int) -> int:
     The rule: 10 times the minimum needed to pass at k, and never below
     2,000. k includes the run about to start. Returns an int.
     """
-    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part D)
-    raise NotImplementedError("shuffles_for_full_run is not written yet: WORKBENCH_TODO.md part D")
+    needed = min_shuffles_to_pass(k)
+    return max(needed * 10, 2000)
