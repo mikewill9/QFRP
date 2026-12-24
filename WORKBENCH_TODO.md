@@ -1,4 +1,48 @@
-# Research workbench v1: Part 2, Michael's part (done)
+# Research workbench: what Michael writes by hand
+
+**One thing is waiting for you: part D, `shuffles_for_full_run(k)`, for checkpoint workbench-cp2.** It comes first below. Parts A, B and C (workbench-cp1) are done and follow it as a record.
+
+Find the hole:  grep -rn ">>> MICHAEL" --include=*.py .
+
+---
+
+## D. shuffles_for_full_run(k) (waiting for you)
+
+Where: the last function in `src/quantlab/analytics/significance.py`. Until it is written, a full run refuses to start. Quick runs and `scripts/show_ledger.py` work as normal.
+
+**What it does.** It answers one question: how many shuffles should a full run do, now that k hypotheses have been tried? The rule is yours: 10 times the minimum needed to pass at that k, and never below 2,000. It takes k and returns a whole number (`int`). You already wrote the function that knows the minimum (A2).
+
+**Why the bare minimum is not enough.** The minimum only makes a pass *possible*. At k = 56 it is 1,120 shuffles, and there a factor passes only if not one of the 1,120 shuffles beats it:
+
+- no shuffle beats it: p = 1/1121, times 56 = 0.04996, just under 0.05
+- one shuffle beats it: p = 2/1121, times 56 = 0.0999, not a pass
+
+So one lucky shuffle decides everything. Take a factor that is really good: only 1 in every 2,000 random shuffles would beat it. Its adjusted p should be 56/2000 = 0.028, a pass. But with 1,120 shuffles, there is a 43% chance that at least one lucky shuffle turns up, and then it does not pass. With 11,200 shuffles up to 9 are allowed to beat it, about 6 are expected to, and it passes about 94% of the time. More shuffles do not make a bad factor look good. They make the answer depend less on the luck of the draw.
+
+**Worked example.** k = 56, which is where the ledger is today.
+
+| step | value |
+|---|---|
+| minimum needed to pass at k = 56 | 1,120 |
+| 10 times that | 11,200 |
+| is it below 2,000? | no, so the 2,000 rule changes nothing |
+| answer | **11,200** |
+
+This is the example test.
+
+**The likely mistake.** Getting the "never below 2,000" part backwards, so that 2,000 becomes the most a run can do instead of the least. The two versions agree for some k and not for others, so check yours by hand at one small k and one large k. The example test only covers the large side.
+
+**You should be able to answer.**
+1. At k = 1 your function and the bare minimum give very different numbers. What are they, and up to which k does the 2,000 rule decide the answer?
+2. The number is fixed before the first shuffle runs. Suppose instead you looked at the p-value after 2,000 shuffles and added more only when it was just short of passing. Why would that make your passes worth less?
+
+**When it works.** pytest will report `XPASS(strict)` as a failure for `test_full_run_at_56_hypotheses_does_11200_shuffles` in `tests/test_significance_workbench.py`. That is the signal to delete the `@pytest.mark.xfail(...)` marker above it. A hand-computed test of your own at a small k is worth adding, for the reason above. Then update AI_USAGE.md with who did what.
+
+If you get stuck: ask for ONE hint. You will get one hint, not the answer.
+
+---
+
+# Workbench-cp1: parts A, B and C (done)
 
 Checkpoint: workbench-cp1. Part 1 (the runner, the ledger, the registry, parallel shuffles) was written by Claude Code. Part 2 below was Michael's, and it is finished: A, B and C are all done.
 
@@ -13,7 +57,7 @@ Checkpoint: workbench-cp1. Part 1 (the runner, the ledger, the registry, paralle
 | C | quick screen run and logged in the ledger | 87afe0c |
 | - | style cleanup with ruff, no behavior change | caaf4be |
 
-No stub is left: there is no `NotImplementedError` body and no xfail test for any of these, and `scripts/show_ledger.py` prints k (56 after the first run).
+No stub is left from cp1: there is no `NotImplementedError` body and no xfail test for any of these, and `scripts/show_ledger.py` prints k (56 after the first run).
 
 Who wrote which part of each item (Michael, with skeletons and hints from Claude chat) is recorded in AI_USAGE.md. The result of the first run is in docs/research_roadmap.md section 4.
 
@@ -210,7 +254,7 @@ This is the example test (it also has a second stock that only ever rises, which
 - **What makes two runs the same hypothesis:** factor + factor_params + start + end. I added factor_params because a re-tuned window under the same name is a new hypothesis. You own this definition now; if you change it, change the docstring and the example test with it.
 - **k includes the run about to start.** The runner passes your function the completed ledger plus one row for the current run.
 - **Failed runs are kept but not counted.** A run that crashes is logged with status "failed"; it is left out of the table passed to `count_hypotheses` because it never produced a p-value. `show_ledger.py --all` shows them.
-- **Quick and full use different random shuffles.** A full run uses exactly the same seeds as `run_permutations.py` (so a full run of a shipped config reproduces its shipped p-value, which I verified). A quick run draws from a separate stream, so the full run is checked against shuffles the screen never saw.
+- **Quick and full use different random shuffles.** A full run uses exactly the same seeds as `run_permutations.py` (so a full run of a shipped config reproduces its shipped p-value, which I verified; since cp2 a full run is longer, so its first 2,000 shuffles match instead). A quick run draws from a separate stream, so the full run is checked against shuffles the screen never saw.
 - **Full-run verdict bands are the app's:** adjusted p below 0.05 is PASS, above 0.20 is FAIL, in between INCONCLUSIVE. A test keeps the two sets of numbers equal.
 - **Registering a factor does not add it to `PRICE_FACTOR_BUILDERS`.** That dict still has exactly the same 11 entries, so the app menu and the 55-config grid are unchanged. `quantlab.backtest.pipeline` registers those 11 under their existing names.
 - **A factor is registered with a builder that fixes its parameters** (`lambda: FiftyTwoWeekHigh(window=252)`), the same style as `PRICE_FACTOR_BUILDERS`. One name, one exact configuration.
@@ -218,4 +262,4 @@ This is the example test (it also has a second stock that only ever rises, which
 - **The dirty-tree check ignores `results/experiments/`**, because logging a run adds files there and every later run would otherwise be flagged dirty.
 - **Imported history:** the 50 shipped results plus the 5 machine-local roll_spread files, 55 entries, each marked `source = import` with its original commit, timestamp and runtime, and the hypothesis recorded as "(not recorded: run before the ledger existed)". The 14 runs of the 20,000-shuffle rerun are not imported: they retest configs already counted.
 - **`run_permutations.py` gained one behaviour:** when it has a single config to run it spreads that config's shuffles over `--workers` processes. Several configs still run one process per config with serial shuffles, as before.
-- **Not done, on purpose:** no `n_shuffles` override in the config. Full is fixed at 2,000, which stops being enough to pass once k gets large enough (A2 question 2 asks you for the exact number). When the warning starts firing, that is the time to add a higher-precision mode.
+- **Not done in cp1, on purpose (cp2 replaced the fixed 2,000, see part D):** no `n_shuffles` override in the config. Full is fixed at 2,000, which stops being enough to pass once k gets large enough (A2 question 2 asks you for the exact number). When the warning starts firing, that is the time to add a higher-precision mode.

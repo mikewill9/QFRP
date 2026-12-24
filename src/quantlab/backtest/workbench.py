@@ -19,13 +19,19 @@ Rules this module enforces:
   Costs are reported separately as Sharpe at 1x/2x/3x.
 - **Quick runs are a screen.** 200 shuffles is enough to see that an idea
   is hopeless, not enough to confirm one. A quick run never prints a PASS.
+- **A full run's shuffle count is fixed before it starts.** It comes from
+  ``shuffles_for_full_run(k)``, where k counts this run too, and nothing
+  after that point can change it. Adding shuffles because a result looks
+  close would be a way of trying again until it passes.
 - **No downloads.** The dataset is passed in (tests pass the synthetic
   market); the script loads real prices from the local cache only.
 
-Seeds: a full run uses the same seed recipe as ``run_permutations.py``, so a
-full run of a shipped (factor, period) reproduces its shipped p-value. A
-quick run uses a separate seed stream, so a later full run of the same
-config is checked against shuffles the screen never saw.
+Seeds: a full run uses the same seed recipe as ``run_permutations.py``, and
+shuffle ``i`` always uses child seed ``i``. So the first 2,000 shuffles of a
+full run of a shipped (factor, period) are the shipped 2,000; the p-value
+differs slightly when the run is longer. A quick run uses a separate seed
+stream, so a later full run of the same config is checked against shuffles
+the screen never saw.
 
 Lives in ``backtest`` (docs/architecture.md layering): it imports
 ``research`` (factor registry, ExperimentTracker), ``analytics`` and the
@@ -70,9 +76,11 @@ __all__ = [
     "FAIL_ABOVE",
     "LEDGER_COLUMNS",
     "LEDGER_SUBDIR",
-    "MODE_SHUFFLES",
+    "MODES",
     "PASS_BELOW",
+    "QUICK_SHUFFLES",
     "SCREEN_ONLY",
+    "TOO_FEW_SHUFFLES",
     "ExperimentConfig",
     "ExperimentResult",
     "cache_error_message",
@@ -82,13 +90,20 @@ __all__ = [
     "git_state",
     "import_permutation_results",
     "ledger_frame",
+    "ledger_verdicts",
     "load_config",
     "parse_config",
     "run_experiment",
 ]
 
-# Shuffles per mode. Quick is a screen; full matches the shipped app results.
-MODE_SHUFFLES: dict[str, int] = {"quick": 200, "full": 2000}
+# Quick is a screen with a fixed count. Full has no constant here: its count
+# grows with k and comes from significance.shuffles_for_full_run.
+MODES = ("quick", "full")
+QUICK_SHUFFLES = 200
+
+# Shuffles per config in the run_permutations.py results shipped with the app.
+# An imported result with at least this many is labelled "full".
+SHIPPED_SHUFFLES = 2000
 
 # Verdict bands on the Bonferroni-adjusted p-value. Same numbers as
 # app/api.py (the package cannot import the app; a test keeps them equal).
@@ -96,7 +111,7 @@ PASS_BELOW = 0.05
 FAIL_ABOVE = 0.20
 
 SCREEN_ONLY = "SCREEN ONLY, cannot confirm"
-NO_VERDICT = "NO VERDICT"
+TOO_FEW_SHUFFLES = "too few shuffles"
 
 # The ledger lives inside the repo (and is committed) so the count of
 # hypotheses tried follows the code between machines.
@@ -153,10 +168,6 @@ class ExperimentConfig:
     mode: str
     hypothesis: str
 
-    @property
-    def n_shuffles(self) -> int:
-        return MODE_SHUFFLES[self.mode]
-
 
 def _required_text(raw: Mapping[str, Any], key: str) -> str:
     value = raw.get(key)
@@ -202,8 +213,8 @@ def parse_config(raw: Mapping[str, Any]) -> ExperimentConfig:
         )
     factor = _required_text(raw, "factor")
     mode = _required_text(raw, "mode")
-    if mode not in MODE_SHUFFLES:
-        raise ConfigError(f"config field 'mode' must be one of {list(MODE_SHUFFLES)}, got {mode!r}")
+    if mode not in MODES:
+        raise ConfigError(f"config field 'mode' must be one of {list(MODES)}, got {mode!r}")
 
     has_period = "period" in raw
     has_dates = "start" in raw or "end" in raw
@@ -319,15 +330,69 @@ def ledger_frame(tracker: ExperimentTracker, *, include_unfinished: bool = False
     return frame.sort_values(["date", "run_id"]).reset_index(drop=True)
 
 
-def count_ledger_hypotheses(runs: pd.DataFrame) -> int | None:
-    """``count_hypotheses(runs)``, or None while that function is still a stub."""
-    try:
-        k = significance.count_hypotheses(runs)
-    except NotImplementedError:
-        return None
+def count_ledger_hypotheses(runs: pd.DataFrame) -> int:
+    """``count_hypotheses(runs)``, checked to be a non-negative integer."""
+    k = significance.count_hypotheses(runs)
     if isinstance(k, bool) or not isinstance(k, int | np.integer) or k < 0:
         raise BacktestError(f"count_hypotheses must return a non-negative integer, got {k!r}")
     return int(k)
+
+
+def _positive_int(value: Any, source: str) -> int:
+    """``value`` as an int, or a BacktestError naming the function it came from."""
+    if isinstance(value, bool) or not isinstance(value, int | np.integer) or value < 1:
+        raise BacktestError(f"{source} must return a positive integer, got {value!r}")
+    return int(value)
+
+
+def _band(adjusted_p: float) -> str:
+    """PASS, FAIL or INCONCLUSIVE for a Bonferroni-adjusted p-value."""
+    if adjusted_p < PASS_BELOW:
+        return "PASS"
+    if adjusted_p > FAIL_ABOVE:
+        return "FAIL"
+    return "INCONCLUSIVE"
+
+
+def ledger_verdicts(frame: pd.DataFrame, k: int) -> pd.DataFrame:
+    """Adjusted p and verdict of every ledger row at the given k.
+
+    Returns columns ``adjusted_p`` and ``verdict`` on ``frame``'s index. Pass
+    today's k: both change whenever a new hypothesis is logged, which is why
+    they are worked out here and never written to the ledger.
+
+    - a quick run is ``"screen"`` with no adjusted p: it cannot confirm;
+    - a run with fewer shuffles than ``min_shuffles_to_pass(k)`` is
+      ``"too few shuffles"``. It could not have passed at this k however good
+      the factor is, so calling it a FAIL would blame the factor for the test;
+    - a run without a p-value (failed or unfinished) is ``"-"``.
+    """
+    adjusted: list[float] = []
+    verdicts: list[str] = []
+    for mode, n, p in zip(frame["mode"], frame["n_shuffles"], frame["p_value"], strict=True):
+        if pd.isna(p):
+            adjusted.append(math.nan)
+            verdicts.append("-")
+        elif mode == "quick":
+            adjusted.append(math.nan)
+            verdicts.append("screen")
+        else:
+            adjusted_p = significance.bonferroni_adjust(float(p), k)
+            needed = _positive_int(
+                significance.min_shuffles_to_pass(k, PASS_BELOW), "min_shuffles_to_pass"
+            )
+            adjusted.append(adjusted_p)
+            verdicts.append(TOO_FEW_SHUFFLES if n < needed else _band(adjusted_p))
+    return pd.DataFrame(
+        {"adjusted_p": pd.Series(adjusted, dtype=float), "verdict": pd.Series(verdicts, dtype=object)}
+    ).set_index(frame.index)
+
+
+def _imported_mode(n: int) -> str:
+    """Ledger label for a run_permutations.py result with ``n`` shuffles."""
+    if n >= SHIPPED_SHUFFLES:
+        return "full"
+    return "quick" if n == QUICK_SHUFFLES else "custom"
 
 
 def import_permutation_results(
@@ -369,7 +434,7 @@ def import_permutation_results(
                 "period": record["period"],
                 "start": record["start"],
                 "end": record["end"],
-                "mode": next((m for m, count in MODE_SHUFFLES.items() if count == n), "custom"),
+                "mode": _imported_mode(n),
                 "n_shuffles": n,
                 "hypothesis": UNRECORDED_HYPOTHESIS,
                 "base_seed": record["base_seed"],
@@ -401,10 +466,15 @@ def _cell(value: Any, fmt: str) -> str:
     return format(value, fmt)
 
 
-def format_ledger(frame: pd.DataFrame, *, show_hypothesis: bool = False) -> str:
-    """The ledger as a plain-text table (input: :func:`ledger_frame`)."""
+def format_ledger(frame: pd.DataFrame, *, k: int, show_hypothesis: bool = False) -> str:
+    """The ledger as a plain-text table (input: :func:`ledger_frame`).
+
+    ``k`` is today's hypothesis count; the ``adj_p`` and ``verdict`` columns
+    are computed from it on the spot (:func:`ledger_verdicts`).
+    """
     if frame.empty:
         return "ledger is empty"
+    judged = ledger_verdicts(frame, k)
     table = pd.DataFrame(
         {
             "date": [str(d)[:10] for d in frame["date"]],
@@ -414,6 +484,8 @@ def format_ledger(frame: pd.DataFrame, *, show_hypothesis: bool = False) -> str:
             "mode": frame["mode"].astype(str),
             "n": [_cell(v, ".0f") for v in frame["n_shuffles"]],
             "p": [_cell(v, ".4f") for v in frame["p_value"]],
+            "adj_p": [_cell(v, ".4f") for v in judged["adjusted_p"]],
+            "verdict": judged["verdict"].astype(str),
             "gross": [_cell(v, ".2f") for v in frame["sharpe_gross"]],
             "1x": [_cell(v, ".2f") for v in frame["sharpe_1x"]],
             "2x": [_cell(v, ".2f") for v in frame["sharpe_2x"]],
@@ -456,8 +528,8 @@ class ExperimentResult:
     sharpe_gross: float
     sharpe_costed: dict[float, float]
     null_sharpes: np.ndarray
-    k: int | None
-    min_shuffles: int | None
+    k: int
+    min_shuffles: int
     adjusted_p: float | None
     verdict: str
     git_commit: str | None
@@ -489,42 +561,48 @@ def _window(dataset: MarketDataset, config: ExperimentConfig, factor: Factor) ->
     return ds
 
 
-def _multiple_testing(
-    tracker: ExperimentTracker, candidate: dict[str, Any]
-) -> tuple[int | None, int | None]:
-    """(k including this run, shuffles needed to pass at that k).
-
-    Both come from the functions Michael writes in analytics/significance.py.
-    Each is None while its function is still a stub; without k no verdict
-    can be given.
-    """
-    rows = [*ledger_frame(tracker).to_dict("records"), candidate]
-    runs = pd.DataFrame(rows, columns=LEDGER_COLUMNS)
+def _hypothesis_count(ledger: pd.DataFrame, candidate: Mapping[str, Any]) -> int:
+    """k: distinct hypotheses in the ledger with the run about to start included."""
+    runs = pd.DataFrame([*ledger.to_dict("records"), candidate], columns=LEDGER_COLUMNS)
     k = count_ledger_hypotheses(runs)
-    if k is None:
-        return None, None
     if k < 1:
         raise BacktestError(f"count_hypotheses returned {k} for a ledger that includes this run")
-    try:
-        needed = significance.min_shuffles_to_pass(k, PASS_BELOW)
-    except NotImplementedError:
-        return k, None
-    if isinstance(needed, bool) or not isinstance(needed, int | np.integer) or needed < 1:
-        raise BacktestError(f"min_shuffles_to_pass must return a positive integer, got {needed!r}")
-    return k, int(needed)
+    return k
 
 
-def _verdict(mode: str, p_value: float, k: int | None) -> tuple[str, float | None]:
+def _planned_shuffles(mode: str, k: int, needed: int) -> int:
+    """How many shuffles this run will do. Decided once, before any of them runs.
+
+    A full run is refused (ConfigError) while ``shuffles_for_full_run`` is a
+    stub. It is also stopped if that function asks for fewer than ``needed``,
+    because such a run could never pass.
+    """
     if mode != "full":
-        return SCREEN_ONLY, None  # a screen never confirms, whatever its p-value
-    if k is None:
-        return NO_VERDICT, None
-    adjusted = significance.bonferroni_adjust(p_value, k)
-    if adjusted < PASS_BELOW:
-        return "PASS", adjusted
-    if adjusted > FAIL_ABOVE:
-        return "FAIL", adjusted
-    return "INCONCLUSIVE", adjusted
+        return QUICK_SHUFFLES
+    try:
+        n = _positive_int(significance.shuffles_for_full_run(k), "shuffles_for_full_run")
+    except NotImplementedError as exc:
+        raise ConfigError(f"refusing to start a full run: {exc}") from exc
+    if n < needed:
+        raise BacktestError(
+            f"shuffles_for_full_run({k}) returned {n}, but at least {needed} shuffles are "
+            f"needed for any result to pass at k={k}"
+        )
+    return n
+
+
+def _earlier_full_runs(ledger: pd.DataFrame, candidate: Mapping[str, Any]) -> pd.DataFrame:
+    """Completed full runs in the ledger that test the candidate's hypothesis.
+
+    "Same hypothesis" is decided by ``count_hypotheses`` itself (a pair that
+    counts as one is the same), so the definition lives in one place.
+    """
+    full = ledger[ledger["mode"] == "full"]
+    same = [
+        count_ledger_hypotheses(pd.DataFrame([row, candidate], columns=LEDGER_COLUMNS)) == 1
+        for row in full.to_dict("records")
+    ]
+    return full[np.array(same, dtype=bool)]
 
 
 def run_experiment(
@@ -539,6 +617,10 @@ def run_experiment(
 ) -> ExperimentResult:
     """Run one experiment on ``dataset`` and log it through ``tracker``.
 
+    A quick run does ``QUICK_SHUFFLES`` shuffles. A full run does
+    ``shuffles_for_full_run(k)``, with k counting this run; the number is
+    fixed, printed and logged before the first backtest.
+
     ``dataset`` is the full price history (warm-up included); the factor is
     computed on all of it and then trimmed to the config's window, so a date
     gets the same score whatever window is tested. ``workers`` spreads the
@@ -547,24 +629,15 @@ def run_experiment(
     progress lines before the long part starts (the script passes ``print``).
 
     Config problems (unknown factor, window outside the data, not enough
-    warm-up) raise before anything is logged. Once the backtests start the
+    warm-up, a full run whose shuffle count cannot be worked out) raise
+    before anything is logged. Once the backtests start the
     run is in the ledger, and is marked "failed" if they do not finish.
     """
     say = echo if echo is not None else (lambda _line: None)
     t0 = time.perf_counter()
-    n = config.n_shuffles
     factor = build_factor(config.factor)
     params = _factor_params_text(factor)
     ds = _window(dataset, config, factor)
-
-    # Factor on the full history, then trimmed (same as run_permutations.py).
-    zscores = normalization().transform(factor.compute(dataset)).loc[ds.index]
-    n_rebalances = len(rebalance_dates(zscores))
-    if n_rebalances == 0:
-        raise ConfigError(
-            f"factor {config.factor!r} has fewer than 3 valid scores on every day of "
-            f"{config.start}..{config.end}, so there is nothing to trade"
-        )
 
     warnings: list[str] = []
     commit, dirty = git_state(repo_dir, exclude=tracker.root)
@@ -584,7 +657,6 @@ def run_experiment(
         "start": config.start,
         "end": config.end,
         "mode": config.mode,
-        "n_shuffles": n,
         "hypothesis": config.hypothesis,
         "base_seed": base_seed,
         "git_commit": commit,
@@ -592,34 +664,45 @@ def run_experiment(
         "n_symbols": ds.n_symbols,
         "source": "workbench",
     }
-    k, needed = _multiple_testing(tracker, run_config)
-    if k is None:
-        warnings.append(
-            "count_hypotheses is not written yet (WORKBENCH_TODO.md part A1): "
-            "k is unknown, so no verdict can be given"
-        )
-    elif needed is None:
-        warnings.append(
-            "min_shuffles_to_pass is not written yet (WORKBENCH_TODO.md part A2): "
-            f"cannot check whether {n} shuffles are enough to pass at k={k}"
-        )
-    elif n < needed:
+    ledger = ledger_frame(tracker)
+    k = _hypothesis_count(ledger, run_config)
+    needed = _positive_int(significance.min_shuffles_to_pass(k, PASS_BELOW), "min_shuffles_to_pass")
+    n = _planned_shuffles(config.mode, k, needed)
+    run_config["n_shuffles"] = n
+    if n < needed:  # only a quick run can get here
         warnings.append(
             f"{n} shuffles can never reach significance at k={k}: the best possible "
             f"adjusted p is {k}/{n + 1} = {k / (n + 1):.4f}; at least {needed} shuffles are needed"
+        )
+    if config.mode == "full":
+        for earlier in _earlier_full_runs(ledger, run_config).to_dict("records"):
+            warnings.append(
+                f"a full run of this hypothesis is already logged: {earlier['name']}, "
+                f"{str(earlier['date'])[:10]}, {earlier['n_shuffles']:.0f} shuffles, raw p "
+                f"{earlier['p_value']:.4f} (run {earlier['run_id']}). Running it again does not "
+                "raise k, so do not run it again just to get a better p-value"
+            )
+
+    # Factor on the full history, then trimmed (same as run_permutations.py).
+    zscores = normalization().transform(factor.compute(dataset)).loc[ds.index]
+    n_rebalances = len(rebalance_dates(zscores))
+    if n_rebalances == 0:
+        raise ConfigError(
+            f"factor {config.factor!r} has fewer than 3 valid scores on every day of "
+            f"{config.start}..{config.end}, so there is nothing to trade"
         )
 
     # A quick run draws from its own seed stream (see the module docstring).
     seed_label = config.period if config.mode == "full" else f"{config.period}|{config.mode}"
     entropy = config_entropy(base_seed, config.factor, seed_label)
 
-    run = tracker.start_run(config.name, run_config)
     say(
         f"{config.name}: {config.factor} {config.start}..{config.end}, {config.mode} "
-        f"({n} shuffles, {workers} worker(s)), run {run.run_id}"
+        f"({n} shuffles at k={k}, fixed now; {workers} worker(s))"
     )
     for warning in warnings:
         say(f"WARNING: {warning}")
+    run = tracker.start_run(config.name, run_config)
     try:
         sharpe_gross = float(run_ls_backtest(zscores, ds, frictionless=True).summary()["sharpe"])
         costed = {
@@ -644,7 +727,11 @@ def run_experiment(
         run.finish("failed")
         raise
 
-    verdict, adjusted = _verdict(config.mode, p_value, k)
+    adjusted: float | None = None
+    verdict = SCREEN_ONLY  # a screen never confirms, whatever its p-value
+    if config.mode == "full":
+        adjusted = significance.bonferroni_adjust(p_value, k)
+        verdict = _band(adjusted)
     return ExperimentResult(
         config=config,
         run_id=run.run_id,
@@ -691,8 +778,7 @@ def format_report(result: ExperimentResult) -> str:
         f"Sharpe at costs    {costs}",
         f"Raw p-value        {result.p_value:.4f}   (gross vs {result.n_shuffles} gross shuffles, one-sided)",
     ]
-    if result.k is not None:
-        lines.append(f"Hypotheses (k)     {result.k}   (distinct hypotheses in the ledger, this one included)")
+    lines.append(f"Hypotheses (k)     {result.k}   (distinct hypotheses in the ledger, this one included)")
     if result.adjusted_p is not None:
         lines.append(f"Adjusted p-value   {result.adjusted_p:.4f}   (Bonferroni: raw p x k, capped at 1)")
     lines.append("")
@@ -702,8 +788,6 @@ def format_report(result: ExperimentResult) -> str:
             f"{SCREEN_ONLY}. A quick run only shows whether an idea is worth a full run; "
             "it is never evidence that the factor works."
         )
-    elif result.k is None:
-        lines.append(f"{NO_VERDICT}: the multiple-testing count is not available (see the warning above).")
     else:
         lines.append(
             f"Verdict: {result.verdict}   (adjusted p below {PASS_BELOW} passes, "

@@ -5,11 +5,17 @@
     python scripts/show_ledger.py --all           # include failed/unfinished runs
 
 Columns: date, name, factor, period, mode, n (shuffles), p (raw p-value),
-gross (Sharpe with no costs), 1x/2x/3x (Sharpe at those cost levels),
+adj_p (raw p times k, capped at 1), verdict, gross (Sharpe with no costs), 1x/2x/3x (Sharpe at those cost levels),
 commit, dirty (were there uncommitted changes), sec (runtime), status.
 
-The last line is k, the number of distinct hypotheses in the ledger. k is
-what a p-value has to be multiplied by before it is believed.
+k is the number of distinct hypotheses in the ledger, and what a p-value has
+to be multiplied by before it is believed. adj_p and verdict use TODAY's k.
+They are computed each time this prints and never stored, because every new
+hypothesis changes them for the old runs too.
+
+Verdicts: PASS, FAIL or INCONCLUSIVE for a full run; "screen" for a quick
+run, which cannot confirm anything; "too few shuffles" when the run could
+not have passed at today's k however good the factor is.
 """
 
 from __future__ import annotations
@@ -35,12 +41,13 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     tracker = ExperimentTracker(LEDGER_ROOT)
-    print(format_ledger(ledger_frame(tracker, include_unfinished=args.all), show_hypothesis=args.hypothesis))
     completed = ledger_frame(tracker)
-    k = count_ledger_hypotheses(completed)
-    k_text = "not available (count_hypotheses is not written yet: WORKBENCH_TODO.md part A1)" if k is None else str(k)
+    k = count_ledger_hypotheses(completed)  # failed runs never count, even with --all
+    shown = ledger_frame(tracker, include_unfinished=True) if args.all else completed
+    print(format_ledger(shown, k=k, show_hypothesis=args.hypothesis))
     print(f"\n{len(completed)} completed run(s) in {LEDGER_ROOT}")
-    print(f"k (distinct hypotheses): {k_text}")
+    print(f"k (distinct hypotheses): {k}")
+    print("adj_p and verdict are computed now, at this k. They are not stored.")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
 """The research workbench: config, runner, ledger. All on synthetic data.
 
-``count_hypotheses`` and ``min_shuffles_to_pass`` (analytics/significance.py)
-are Michael's to write. Tests that need them replace them with fixed fakes
-through the ``multiple_testing`` fixture, so this file passes both before
-and after he writes the real ones.
+The hypothesis count and the shuffle counts come from three functions in
+analytics/significance.py that Michael writes. Tests here replace them with
+fixed fakes (the ``few_shuffles`` and ``multiple_testing`` fixtures), so
+runs stay small and this file passes both before and after he writes
+``shuffles_for_full_run``.
 """
 
 from __future__ import annotations
@@ -16,11 +17,12 @@ from pathlib import Path
 
 import app.api
 import numpy as np
+import pandas as pd
 import pytest
 
 from quantlab.analytics import significance
 from quantlab.analytics.significance import permutation_pvalue
-from quantlab.backtest import workbench
+from quantlab.backtest import permutation, workbench
 from quantlab.backtest.permutation import (
     DEFAULT_BASE_SEED,
     PERIODS,
@@ -31,6 +33,7 @@ from quantlab.backtest.pipeline import PRICE_FACTOR_BUILDERS, normalization, run
 from quantlab.backtest.workbench import (
     LEDGER_COLUMNS,
     SCREEN_ONLY,
+    TOO_FEW_SHUFFLES,
     ExperimentConfig,
     cache_error_message,
     format_ledger,
@@ -38,6 +41,7 @@ from quantlab.backtest.workbench import (
     git_state,
     import_permutation_results,
     ledger_frame,
+    ledger_verdicts,
     load_config,
     parse_config,
     run_experiment,
@@ -82,33 +86,20 @@ def tracker(tmp_path) -> ExperimentTracker:
 
 @pytest.fixture(autouse=True)
 def few_shuffles(monkeypatch):
-    """6 and 10 shuffles instead of 200 and 2000, so each test takes a moment."""
-    monkeypatch.setattr(workbench, "MODE_SHUFFLES", {"quick": 6, "full": 10})
-
-
-@pytest.fixture
-def real_shuffle_counts(monkeypatch):
-    """Put the real 200 / 2000 back for tests that are about those numbers."""
-    monkeypatch.setattr(workbench, "MODE_SHUFFLES", {"quick": 200, "full": 2000})
+    """6 shuffles for a quick run and 10 for a full one, so each test takes a moment."""
+    monkeypatch.setattr(workbench, "QUICK_SHUFFLES", 6)
+    monkeypatch.setattr(significance, "shuffles_for_full_run", lambda k: 10)
+    monkeypatch.setattr(significance, "min_shuffles_to_pass", lambda k, alpha=0.05: 1)
 
 
 @pytest.fixture
 def multiple_testing(monkeypatch):
-    """Replace Michael's two functions with fixed answers (or a stub that raises)."""
+    """Fix the hypothesis count, the minimum to pass and the full-run count."""
 
-    def install(k=1, needed=1):
-        def fake_count(runs):
-            if k is None:
-                raise NotImplementedError
-            return k
-
-        def fake_min(k_arg, alpha=0.05):
-            if needed is None:
-                raise NotImplementedError
-            return needed
-
-        monkeypatch.setattr(significance, "count_hypotheses", fake_count)
-        monkeypatch.setattr(significance, "min_shuffles_to_pass", fake_min)
+    def install(k=1, needed=1, full=10):
+        monkeypatch.setattr(significance, "count_hypotheses", lambda runs: k)
+        monkeypatch.setattr(significance, "min_shuffles_to_pass", lambda k, alpha=0.05: needed)
+        monkeypatch.setattr(significance, "shuffles_for_full_run", lambda k: full)
 
     return install
 
@@ -140,11 +131,9 @@ def test_dates_matching_a_named_period_get_that_periods_label():
     assert cfg.period == "2020_2024"
 
 
-def test_shuffle_counts_are_200_and_2000(monkeypatch):
-    monkeypatch.undo()  # drop the few_shuffles override: check the module's own values
-    assert workbench.MODE_SHUFFLES == {"quick": 200, "full": 2000}
-    assert config(mode="quick").n_shuffles == 200
-    assert config(mode="full").n_shuffles == 2000
+def test_a_quick_run_is_200_shuffles(monkeypatch):
+    monkeypatch.undo()  # drop the few_shuffles override: check the module's own value
+    assert workbench.QUICK_SHUFFLES == 200
 
 
 def test_load_config_reads_toml_including_unquoted_dates(tmp_path):
@@ -256,7 +245,7 @@ def test_numbers_match_an_independent_computation(synth, tracker):
 
 
 def test_quick_and_full_draw_different_shuffles(synth, tracker, monkeypatch):
-    monkeypatch.setattr(workbench, "MODE_SHUFFLES", {"quick": 6, "full": 6})
+    monkeypatch.setattr(significance, "shuffles_for_full_run", lambda k: 6)
     quick = run_experiment(config(mode="quick"), synth, tracker)
     full = run_experiment(config(mode="full"), synth, tracker)
     assert quick.sharpe_gross == full.sharpe_gross  # same real strategy
@@ -311,30 +300,11 @@ def test_verdict_bands_match_the_app():
     assert workbench.FAIL_ABOVE == app.api.FAIL_ABOVE
 
 
-def test_no_verdict_while_count_hypotheses_is_a_stub(synth, tracker, multiple_testing, forced_p):
-    multiple_testing(k=None, needed=None)
-    forced_p(0.0001)
-    result = run_experiment(config(mode="full"), synth, tracker)
-    report = format_report(result)
-    assert (result.k, result.adjusted_p, result.verdict) == (None, None, "NO VERDICT")
-    assert "NO VERDICT" in report
-    assert "PASS" not in report
-    assert any("WORKBENCH_TODO.md part A1" in w for w in result.warnings)
-
-
-def test_verdict_still_given_while_only_min_shuffles_is_a_stub(synth, tracker, multiple_testing, forced_p):
-    multiple_testing(k=2, needed=None)
-    forced_p(0.01)
-    result = run_experiment(config(mode="full"), synth, tracker)
-    assert (result.k, result.min_shuffles, result.verdict) == (2, None, "PASS")
-    assert any("WORKBENCH_TODO.md part A2" in w for w in result.warnings)
-
-
-def test_warns_when_the_shuffle_count_can_never_pass(synth, tracker, multiple_testing):
+def test_quick_run_warns_that_its_shuffle_count_can_never_pass(synth, tracker, multiple_testing):
     multiple_testing(k=56, needed=1120)
     lines: list[str] = []
-    result = run_experiment(config(mode="full"), synth, tracker, echo=lines.append)
-    warning = "10 shuffles can never reach significance at k=56"
+    result = run_experiment(config(mode="quick"), synth, tracker, echo=lines.append)
+    warning = "6 shuffles can never reach significance at k=56"
     assert any(warning in w for w in result.warnings)
     assert "at least 1120 shuffles are needed" in format_report(result)
     assert any(line.startswith("WARNING") and warning in line for line in lines)  # said up front
@@ -344,6 +314,156 @@ def test_no_such_warning_when_the_shuffle_count_is_enough(synth, tracker, multip
     multiple_testing(k=1, needed=10)
     result = run_experiment(config(mode="full"), synth, tracker)
     assert not any("can never reach significance" in w for w in result.warnings)
+
+
+# ================================================== how many shuffles a full run does
+def test_full_run_asks_for_its_count_once_with_this_run_in_k(synth, tracker, monkeypatch):
+    asked = []
+
+    def count_for(k):
+        asked.append(k)
+        return 7 + k
+
+    monkeypatch.setattr(significance, "shuffles_for_full_run", count_for)
+    first = run_experiment(config(mode="full"), synth, tracker)
+    second = run_experiment(config(mode="full", factor="price_to_ma", name="second"), synth, tracker)
+    assert asked == [1, 2]  # an empty ledger is k=1, because this run counts
+    assert (first.n_shuffles, second.n_shuffles) == (8, 9)
+    assert len(second.null_sharpes) == 9
+
+
+def test_quick_run_ignores_the_full_run_rule(synth, tracker, monkeypatch):
+    def must_not_be_called(k):
+        raise AssertionError("a quick run asked for the full-run shuffle count")
+
+    monkeypatch.setattr(significance, "shuffles_for_full_run", must_not_be_called)
+    assert run_experiment(config(mode="quick"), synth, tracker).n_shuffles == 6
+
+
+@pytest.mark.parametrize("p_value", [0.0001, 0.049, 0.06, 0.9])
+def test_count_is_logged_before_any_backtest_and_no_result_changes_it(
+    synth, tracker, monkeypatch, forced_p, p_value
+):
+    forced_p(p_value)
+    logged_at_first_backtest = []
+    counts_run = []
+    real_backtest, real_null = workbench.run_ls_backtest, workbench.null_distribution
+
+    def backtest_spy(*args, **kwargs):
+        if not logged_at_first_backtest:
+            logged_at_first_backtest.append(tracker.runs()["config.n_shuffles"].iloc[0])
+        return real_backtest(*args, **kwargs)
+
+    def null_spy(zscores, ds, entropy, n, **kwargs):
+        counts_run.append(n)
+        return real_null(zscores, ds, entropy, n, **kwargs)
+
+    monkeypatch.setattr(workbench, "run_ls_backtest", backtest_spy)
+    monkeypatch.setattr(workbench, "null_distribution", null_spy)
+    run_experiment(config(mode="full"), synth, tracker)
+    assert logged_at_first_backtest == [10]  # in the ledger before anything was computed
+    assert counts_run == [10]  # one batch, whatever the p-value turned out to be
+    assert list(ledger_frame(tracker)["n_shuffles"]) == [10]
+
+
+def test_full_run_refuses_to_start_while_the_rule_is_a_stub(synth, tracker, monkeypatch):
+    def stub(k):
+        raise NotImplementedError("shuffles_for_full_run is not written yet: WORKBENCH_TODO.md part D")
+
+    monkeypatch.setattr(significance, "shuffles_for_full_run", stub)
+    with pytest.raises(ConfigError, match="refusing to start a full run: .*WORKBENCH_TODO.md part D"):
+        run_experiment(config(mode="full"), synth, tracker)
+    assert tracker.runs().empty  # nothing logged, so k did not move
+    assert run_experiment(config(mode="quick"), synth, tracker).verdict == SCREEN_ONLY
+
+
+@pytest.mark.parametrize("bad", [0, -5, 11200.0, True, None])
+def test_nonsense_from_shuffles_for_full_run_raises(synth, tracker, monkeypatch, bad):
+    monkeypatch.setattr(significance, "shuffles_for_full_run", lambda k: bad)
+    with pytest.raises(BacktestError, match="shuffles_for_full_run must return a positive integer"):
+        run_experiment(config(mode="full"), synth, tracker)
+    assert tracker.runs().empty
+
+
+def test_a_full_count_that_could_never_pass_raises(synth, tracker, multiple_testing):
+    multiple_testing(k=56, needed=1120, full=1119)
+    with pytest.raises(BacktestError, match="at least 1120 shuffles"):
+        run_experiment(config(mode="full"), synth, tracker)
+    assert tracker.runs().empty
+
+
+def test_a_longer_full_run_starts_with_the_same_shuffles(synth, tracker, monkeypatch):
+    short = run_experiment(config(mode="full"), synth, tracker)
+    monkeypatch.setattr(significance, "shuffles_for_full_run", lambda k: 25)
+    longer = run_experiment(config(mode="full"), synth, tracker, workers=2)
+    assert len(longer.null_sharpes) == 25
+    assert np.array_equal(longer.null_sharpes[:10], short.null_sharpes)
+
+
+def test_first_2000_shuffles_of_an_11200_run_use_the_old_seeds(synth, monkeypatch):
+    """The real counts. Each backtest is replaced by one draw from its seed."""
+
+    def draw_only(zscores, ds, dates, seed):
+        return float(np.random.default_rng(seed).random()), 0.0
+
+    monkeypatch.setattr(permutation, "_one_shuffle", draw_only)
+    ds = synth.between(START, END)
+    zscores = normalization().transform(PRICE_FACTOR_BUILDERS["st_reversal"]().compute(synth)).loc[ds.index]
+    entropy = config_entropy(DEFAULT_BASE_SEED, "st_reversal", "2020_2024")
+    old, _ = null_distribution(zscores, ds, entropy, 2000)
+    new, _ = null_distribution(zscores, ds, entropy, 11_200)
+    assert np.array_equal(new[:2000], old)
+    assert len(set(new)) == 11_200  # and the extra shuffles are new ones
+
+
+def test_full_runs_are_labelled_full_whatever_their_count(synth, tracker, multiple_testing):
+    multiple_testing(full=13)
+    run_experiment(config(mode="full"), synth, tracker)
+    row = ledger_frame(tracker).iloc[0]
+    assert (row["mode"], row["n_shuffles"]) == ("full", 13)
+
+
+# ================================================== a full run that was already done
+def _already_logged(lines: list[str]) -> list[str]:
+    return [line for line in lines if "already logged" in line]
+
+
+def test_says_so_before_running_when_a_full_run_is_already_logged(synth, tracker, monkeypatch):
+    first = run_experiment(config(mode="full", name="first_try"), synth, tracker)
+    lines: list[str] = []
+    seen_when_shuffling = []
+    real_null = workbench.null_distribution
+
+    def null_spy(*args, **kwargs):
+        seen_when_shuffling.extend(_already_logged(lines))
+        return real_null(*args, **kwargs)
+
+    monkeypatch.setattr(workbench, "null_distribution", null_spy)
+    again = run_experiment(config(mode="full", name="second_try"), synth, tracker, echo=lines.append)
+    assert len(seen_when_shuffling) == 1  # printed before the first shuffle
+    message = seen_when_shuffling[0]
+    assert "first_try" in message and first.run_id in message
+    assert "10 shuffles" in message and f"raw p {first.p_value:.4f}" in message
+    assert again.k == 1  # still one hypothesis
+
+
+def test_no_such_message_for_other_hypotheses_quick_runs_or_crashes(synth, tracker, monkeypatch):
+    lines: list[str] = []
+
+    def run(**overrides):
+        return run_experiment(config(**overrides), synth, tracker, echo=lines.append)
+
+    run(mode="quick")  # a screen of the same hypothesis is not a full run
+    run(mode="full", factor="price_to_ma")  # another factor
+    run(mode="full", end="2021-11-30")  # other dates
+    with monkeypatch.context() as patch:
+        patch.setattr(workbench, "null_distribution", lambda *a, **k: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            run(mode="full")  # crashed: no result was ever seen
+    run(mode="full")
+    assert _already_logged(lines) == []
+    run(mode="quick")  # a new screen after a full run does not need the message
+    assert _already_logged(lines) == []
 
 
 def test_count_hypotheses_sees_the_ledger_plus_this_run(synth, tracker, monkeypatch):
@@ -422,18 +542,75 @@ def test_ledger_frame_has_one_row_per_completed_run(synth, tracker):
 
 
 def test_format_ledger(synth, tracker):
-    assert format_ledger(ledger_frame(tracker)) == "ledger is empty"
+    assert format_ledger(ledger_frame(tracker), k=0) == "ledger is empty"
     result = run_experiment(config(), synth, tracker)
-    text = format_ledger(ledger_frame(tracker))
+    text = format_ledger(ledger_frame(tracker), k=1)
     header, row = text.splitlines()
     assert header.split() == [
-        "date", "name", "factor", "period", "mode", "n", "p", "gross",
+        "date", "name", "factor", "period", "mode", "n", "p", "adj_p", "verdict", "gross",
         "1x", "2x", "3x", "commit", "dirty", "sec", "status",
     ]  # fmt: skip
     assert "reversal_test" in row and "st_reversal" in row and "completed" in row
     assert f"{result.p_value:.4f}" in row
     assert HYPOTHESIS not in text
-    assert HYPOTHESIS in format_ledger(ledger_frame(tracker), show_hypothesis=True)
+    assert HYPOTHESIS in format_ledger(ledger_frame(tracker), k=1, show_hypothesis=True)
+
+
+# ==================================================== verdicts at today's k
+@pytest.fixture
+def needs_20_per_hypothesis(monkeypatch):
+    """The minimum to pass at alpha = 0.05 is 20 shuffles per hypothesis."""
+    monkeypatch.setattr(significance, "min_shuffles_to_pass", lambda k, alpha=0.05: 20 * k)
+
+
+def _rows(*rows: tuple[str, int, float]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=["mode", "n_shuffles", "p_value"]).reindex(columns=LEDGER_COLUMNS)
+
+
+@pytest.mark.parametrize(
+    ("k", "adjusted", "verdict"),
+    [
+        (1, 0.004, "PASS"),
+        (12, 0.048, "PASS"),
+        (13, 0.052, "INCONCLUSIVE"),
+        (50, 0.200, "INCONCLUSIVE"),
+        (51, 0.204, "FAIL"),
+        (100, 0.400, "FAIL"),  # 2,000 shuffles are just enough at k = 100 ...
+        (101, 0.404, TOO_FEW_SHUFFLES),  # ... and one hypothesis later they are not
+    ],
+)
+def test_the_same_run_is_judged_again_as_k_grows(needs_20_per_hypothesis, k, adjusted, verdict):
+    judged = ledger_verdicts(_rows(("full", 2000, 0.004)), k)
+    assert judged["adjusted_p"].iloc[0] == pytest.approx(adjusted)
+    assert judged["verdict"].iloc[0] == verdict
+
+
+def test_too_few_shuffles_is_never_called_a_fail(needs_20_per_hypothesis):
+    judged = ledger_verdicts(_rows(("full", 2000, 0.99), ("full", 11_200, 0.99)), 200)
+    assert list(judged["verdict"]) == [TOO_FEW_SHUFFLES, "FAIL"]
+
+
+def test_quick_runs_show_screen_and_no_adjusted_p(needs_20_per_hypothesis):
+    judged = ledger_verdicts(_rows(("quick", 200, 0.005), ("quick", 200, 0.99)), 1)
+    assert list(judged["verdict"]) == ["screen", "screen"]
+    assert judged["adjusted_p"].isna().all()
+
+
+def test_runs_without_a_p_value_have_no_verdict():
+    # Only failed runs in the ledger: k is 0, and there is nothing to adjust.
+    judged = ledger_verdicts(_rows(("full", 2000, float("nan")), ("quick", 200, float("nan"))), 0)
+    assert list(judged["verdict"]) == ["-", "-"]
+
+
+def test_adjusted_p_and_verdict_are_never_stored(synth, tracker):
+    result = run_experiment(config(mode="full"), synth, tracker)
+    path = tracker.root / "reversal_test" / result.run_id / "manifest.json"
+    before = path.read_text()
+    format_ledger(ledger_frame(tracker), k=5)
+    assert path.read_text() == before  # printing the table writes nothing
+    manifest = json.loads(before)
+    stored = set(manifest["config"]) | set(manifest["metrics"])
+    assert not {name for name in stored if "adj" in name or "verdict" in name or name == "k"}
 
 
 def _fake_result(factor: str, period: str, p_value: float) -> dict:
@@ -461,7 +638,7 @@ def _fake_result(factor: str, period: str, p_value: float) -> dict:
     }
 
 
-def test_import_adds_history_once(tmp_path, tracker, real_shuffle_counts):
+def test_import_adds_history_once(tmp_path, tracker):
     results = tmp_path / "results" / "permutations"
     results.mkdir(parents=True)
     for i, (factor, period) in enumerate([("momentum", "2005_2009"), ("st_reversal", "2020_2024")]):
@@ -490,6 +667,17 @@ def test_import_adds_history_once(tmp_path, tracker, real_shuffle_counts):
     assert not isinstance(row["git_dirty"], bool)  # unknown for old runs
 
 
+@pytest.mark.parametrize(
+    ("n", "mode"), [(200, "quick"), (1000, "custom"), (2000, "full"), (11_200, "full"), (20_000, "full")]
+)
+def test_import_labels_a_long_run_full(tmp_path, tracker, monkeypatch, n, mode):
+    monkeypatch.setattr(workbench, "QUICK_SHUFFLES", 200)
+    path = tmp_path / "momentum_2005_2009.json"
+    path.write_text(json.dumps({**_fake_result("momentum", "2005_2009", 0.1), "n_shuffles": n}))
+    import_permutation_results(tracker, [path], repo_dir=tmp_path)
+    assert list(ledger_frame(tracker)["mode"]) == [mode]
+
+
 def test_import_rejects_a_file_outside_the_repo(tmp_path, tracker):
     outside = tmp_path / "elsewhere.json"
     outside.write_text(json.dumps(_fake_result("momentum", "2005_2009", 0.1)))
@@ -497,7 +685,7 @@ def test_import_rejects_a_file_outside_the_repo(tmp_path, tracker):
         import_permutation_results(tracker, [outside], repo_dir=tmp_path / "repo")
 
 
-def test_the_50_shipped_results_import_with_their_own_p_values(tracker, real_shuffle_counts):
+def test_the_50_shipped_results_import_with_their_own_p_values(tracker):
     files = sorted((_REPO / "results" / "permutations").glob("*.json"))
     assert import_permutation_results(tracker, files, repo_dir=_REPO) == (50, 0)
     frame = ledger_frame(tracker).set_index("name")
@@ -625,6 +813,17 @@ def test_script_refuses_a_config_without_a_hypothesis_before_touching_data(run_s
     assert not (tmp_path / "ledger").exists()
 
 
+def test_script_refuses_a_full_run_while_the_rule_is_a_stub(run_script, tmp_path, monkeypatch):
+    def stub(k):
+        raise NotImplementedError("shuffles_for_full_run is not written yet: WORKBENCH_TODO.md part D")
+
+    monkeypatch.setattr(significance, "shuffles_for_full_run", stub)
+    with pytest.raises(SystemExit) as info:
+        run_script.main([str(_write_toml(tmp_path, mode="full")), "--workers", "1"])
+    assert "refusing to start a full run" in str(info.value)
+    assert ledger_frame(ExperimentTracker(tmp_path / "ledger"), include_unfinished=True).empty
+
+
 def test_script_prints_the_rerun_command_when_the_cache_is_incomplete(run_script, tmp_path, monkeypatch):
     def incomplete():
         raise _incomplete(tmp_path / "cache")
@@ -643,10 +842,26 @@ def test_script_prints_the_rerun_command_when_the_cache_is_incomplete(run_script
 def test_show_ledger_script_prints_the_table(synth, tmp_path, monkeypatch, capsys):
     tracker = ExperimentTracker(tmp_path / "ledger")
     run_experiment(config(), synth, tracker)
+    run_experiment(config(mode="full"), synth, tracker)
     script = _load_script("show_ledger")
     monkeypatch.setattr(script, "LEDGER_ROOT", tmp_path / "ledger")
     script.main([])
     out = capsys.readouterr().out
     assert "reversal_test" in out
-    assert "1 completed run(s)" in out
-    assert "k (distinct hypotheses):" in out
+    assert "adj_p" in out and "screen" in out
+    assert "2 completed run(s)" in out
+    assert "k (distinct hypotheses): 1" in out
+    assert "not written yet" not in out
+
+
+def test_show_ledger_script_with_only_a_failed_run(synth, tmp_path, monkeypatch, capsys):
+    with monkeypatch.context() as patch:
+        patch.setattr(workbench, "null_distribution", lambda *a, **k: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            run_experiment(config(), synth, ExperimentTracker(tmp_path / "ledger"))
+    script = _load_script("show_ledger")
+    monkeypatch.setattr(script, "LEDGER_ROOT", tmp_path / "ledger")
+    script.main(["--all"])
+    out = capsys.readouterr().out
+    assert "failed" in out
+    assert "k (distinct hypotheses): 0" in out

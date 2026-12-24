@@ -4,6 +4,11 @@ The first two tests, one per function, were written by Claude Code. Each
 is the worked example from WORKBENCH_TODO.md turned into a test. The
 other four are Michael's: skeletons from Claude chat, values worked out
 by hand (AI_USAGE.md has the details).
+
+The last test is Claude Code's example for shuffles_for_full_run (part D),
+which Michael has not written yet. It is xfail(strict): once the function
+works, pytest reports XPASS(strict) as a FAILURE, which is the signal to
+delete the ``@pytest.mark.xfail`` line above it.
 """
 
 from __future__ import annotations
@@ -11,7 +16,11 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from quantlab.analytics.significance import count_hypotheses, min_shuffles_to_pass
+from quantlab.analytics.significance import (
+    count_hypotheses,
+    min_shuffles_to_pass,
+    shuffles_for_full_run,
+)
 
 MOMENTUM = '{"lookback": 252, "min_history": 253, "skip": 21}'
 REVERSAL = '{"lookback": 5, "min_history": 6}'
@@ -65,3 +74,13 @@ def test_bad_inputs_raise():
         min_shuffles_to_pass(0, alpha=0.05)
     with pytest.raises(ValueError, match="alpha must be between 0 and 1"):
         min_shuffles_to_pass(1, alpha=0)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=NotImplementedError,
+    reason=">>> MICHAEL: delete this marker once shuffles_for_full_run is written",
+)
+def test_full_run_at_56_hypotheses_does_11200_shuffles():
+    # k = 56: the minimum needed to pass is 1,120, and 10 times that is 11,200.
+    assert shuffles_for_full_run(56) == 11_200

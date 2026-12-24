@@ -23,7 +23,8 @@ period = ""
 # end   = "2016-12-31"
 
 # "quick" = 200 shuffles: a screen. It prints "SCREEN ONLY, cannot confirm".
-# "full"  = 2000 shuffles: the run that can give a verdict.
+# "full"  = the run that can give a verdict. Its shuffle count grows with the
+#           number of hypotheses in the ledger and is never below 2000.
 mode = "quick"
 
 # REQUIRED. One or two sentences, written before you run anything: what do

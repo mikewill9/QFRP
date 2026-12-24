@@ -33,6 +33,12 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 
 - Research workbench v1, wrap-up (branch workbench-cp1): added match= to the two pytest.raises(ValueError) calls in tests/test_significance_workbench.py so ruff PT011 passes (the inputs and the expected error type are unchanged); and the wrap-up edits to WORKBENCH_TODO.md, docs/research_roadmap.md, docs/architecture.md, PROJECT_HANDOFF.md and the Part 2 section below, written by Claude Code from Michael's notes; and stale comments and docstrings (the "stubs", "Michael writes this" and xfail wording) updated in src/quantlab/analytics/significance.py, src/quantlab/research/factors/high_52w.py, tests/test_significance_workbench.py, tests/test_factor_high_52w.py and CLAUDE.md, with no code changes.
 
+- Research workbench checkpoint workbench-cp2, Part 1 (branch workbench-cp2): the full-run shuffle count taken from shuffles_for_full_run(k) and fixed before the run starts, the message when a full run is already logged, the "full" label for imported runs above 2,000 shuffles, and the adjusted p and verdict columns at today's k (src/quantlab/backtest/workbench.py, scripts/run_experiment.py, scripts/show_ledger.py, experiments/TEMPLATE.toml); removal of the old "not written yet" fallbacks; their tests (tests/test_backtest_workbench.py); and the doc updates. Claude Code also wrote the stub, docstring, example test and WORKBENCH_TODO.md part D for shuffles_for_full_run, but not its body. The specification, including the "10 times the minimum, never below 2,000" rule, is Michael's.
+
+## Research workbench cp2, Part 2: a stub, not yet written
+
+shuffles_for_full_run in src/quantlab/analytics/significance.py is marked `>>> MICHAEL` and raises NotImplementedError. Michael writes it by hand (WORKBENCH_TODO.md part D). When he has, this section should say what happened and give the commit hash.
+
 ## Research workbench v1, Part 2: written by Michael, with skeletons and hints from Claude chat
 
 Claude Code wrote the stubs, the docstrings and one example test per item (see Part 1 above). It did not write any of the bodies below. This is what happened for each item:

@@ -77,3 +77,17 @@ def min_shuffles_to_pass(k: int, alpha: float = 0.05) -> int:
     # Exact for alpha = 0.05. Float rounding can be off by one for some
     # values of alpha.
     return int(k / alpha)
+
+
+# ---------------------------------------------------------------------------
+# Research workbench, part D (checkpoint workbench-cp2): a stub for Michael to
+# write by hand. Full runs refuse to start until it is written.
+# ---------------------------------------------------------------------------
+def shuffles_for_full_run(k: int) -> int:
+    """How many shuffles a full run does when the ledger holds k hypotheses.
+
+    The rule: 10 times the minimum needed to pass at k, and never below
+    2,000. k includes the run about to start. Returns an int.
+    """
+    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part D)
+    raise NotImplementedError("shuffles_for_full_run is not written yet: WORKBENCH_TODO.md part D")

@@ -8,7 +8,7 @@ The config is a small TOML file (see experiments/TEMPLATE.toml):
     name       = "my_idea"            # ledger name: letters, digits, _ - .
     factor     = "st_reversal"        # a registered factor name
     period     = "2015_2019"          # OR  start = "2012-01-01" and end = "2016-12-31"
-    mode       = "quick"              # "quick" = 200 shuffles, "full" = 2000
+    mode       = "quick"              # "quick" = 200 shuffles, "full" = grows with k
     hypothesis = "One sentence: what I expect to see, and why."
 
 What happens: the real long/short backtest runs with no costs (gross) and
@@ -18,7 +18,10 @@ results/experiments/ (committed to git, so the count of hypotheses tried
 follows the repo between machines).
 
 A config without a hypothesis is refused. A quick run prints
-"SCREEN ONLY, cannot confirm" and never a PASS.
+"SCREEN ONLY, cannot confirm" and never a PASS. A full run's shuffle count
+comes from shuffles_for_full_run(k) and is printed before the run starts;
+k is the number of hypotheses in the ledger, this one included. If a full
+run of the same hypothesis is already logged, that is printed first too.
 
 This script never downloads prices. If the local cache does not cover
 2004-2024 it stops and prints the command to rerun.
