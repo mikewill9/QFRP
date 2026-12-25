@@ -1,12 +1,14 @@
-# Research workbench: Michael's parts
+# Research workbench: Michael's parts (all written)
 
-**Pending: part E, `settlement_cash` (checkpoint workbench-cp3).** Everything after it is done: part D (workbench-cp2), then parts A, B and C (workbench-cp1). The finished instructions are kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
+**The code for workbench-cp3 is done. Still to do: push the branch, review it, and merge it to master.** No hand-written part is pending.
+
+Part E (checkpoint workbench-cp3) comes first, then part D (workbench-cp2), then parts A, B and C (workbench-cp1). The instructions are kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
 
 ---
 
-## E. settlement_cash(quantity, last_price, delisting_return) (PENDING)
+## E. settlement_cash(quantity, last_price, delisting_return) (done, e923374)
 
-Where: the bottom of `src/quantlab/backtest/delisting.py`, marked `>>> MICHAEL`. Until it is written, a backtest that has to close a dead position stops with `NotImplementedError`. Backtests with no delistings are not affected.
+Where: the bottom of `src/quantlab/backtest/delisting.py`. The engine now uses it to close dead positions. The same commit added two short-position tests. The rest of this part is the original instructions.
 
 **What it does.** A stock you hold has stopped trading for good. The engine is closing the position and asks one question: how much cash goes into the account? It gives you three numbers and wants one back (a `float`):
 

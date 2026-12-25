@@ -87,10 +87,8 @@ workbench-cp2, Dec 2026, both done): one command takes a small config file,
 runs the backtest plus the permutation test, and logs the run permanently.
 
 Checkpoint workbench-cp3 (Dec 2026) makes the backtester handle stocks that
-stop trading. Part 1 (Claude Code) is built. Part 2 is Michael's:
-`settlement_cash` in `src/quantlab/backtest/delisting.py`
-(WORKBENCH_TODO.md part E). Do not write its body, and do not work out the
-short case for him: it is his to find.
+stop trading. Part 1 (Claude Code) and Part 2 (Michael's `settlement_cash`)
+are both done.
 
 - `scripts/run_experiment.py <config.toml>` and the logic behind it in
   `src/quantlab/backtest/workbench.py`
@@ -105,9 +103,10 @@ checkpoint after cp3 is not chosen yet; the candidates are in
 docs/research_roadmap.md section 4.
 
 Part of the workbench is Michael's own work and must stay that way. The
-cp1 and cp2 parts are finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
+cp1, cp2 and cp3 parts are finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
 which part): `count_hypotheses`, `min_shuffles_to_pass` and
-`shuffles_for_full_run` in `analytics/significance.py`, the `FiftyTwoWeekHigh` factor in
+`shuffles_for_full_run` in `analytics/significance.py`, `settlement_cash` in
+`backtest/delisting.py`, the `FiftyTwoWeekHigh` factor in
 `research/factors/high_52w.py`, and his first experiment config,
 `experiments/high_52w_2005_2024.toml`. Do not rewrite those bodies, their
 test values, the config or its ledger entry, even partially. On any

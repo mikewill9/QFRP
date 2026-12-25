@@ -37,7 +37,17 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 
 - Research workbench cp2, wrap-up (branch workbench-cp2): the edits that mark shuffles_for_full_run as written, in the docs and in comments and docstrings (src/quantlab/analytics/significance.py, src/quantlab/backtest/workbench.py, tests/test_significance_workbench.py, tests/test_backtest_workbench.py), written by Claude Code from Michael's notes. No function body or test value changed.
 
-- Research workbench checkpoint workbench-cp3, Part 1 (branch workbench-cp3): stocks that stop trading. Claude Code wrote the Delisting class (src/quantlab/backtest/delisting.py), the settlement step, order cancelling and the "prices end with no entry" error in the engine, the settlement records in the portfolio, ledger and result, the delistings argument through run_ls_backtest and the shuffle test, with a matching one-word change to a stand-in function in tests/test_backtest_workbench.py (engine.py, portfolio.py, events.py, results.py, pipeline.py, permutation.py), their tests (tests/test_backtest_delisting.py), and the doc updates. Claude Code also wrote the stub, docstring, one example test (tests/test_settlement_cash.py) and WORKBENCH_TODO.md part E for settlement_cash, but not its body, which is Michael's to write and is still pending. The specification was drafted by Claude chat.
+- Research workbench checkpoint workbench-cp3, Part 1 (branch workbench-cp3): stocks that stop trading. Claude Code wrote the Delisting class (src/quantlab/backtest/delisting.py), the settlement step, order cancelling and the "prices end with no entry" error in the engine, the settlement records in the portfolio, ledger and result, the delistings argument through run_ls_backtest and the shuffle test, with a matching one-word change to a stand-in function in tests/test_backtest_workbench.py (engine.py, portfolio.py, events.py, results.py, pipeline.py, permutation.py), their tests (tests/test_backtest_delisting.py), and the doc updates. Claude Code also wrote the stub, docstring, one example test (tests/test_settlement_cash.py) and WORKBENCH_TODO.md part E for settlement_cash, but not its body (see the cp3 Part 2 section below). The specification was drafted by Claude chat.
+
+- Research workbench cp3, wrap-up (branch workbench-cp3): the edits that mark settlement_cash as written and list the open items, in the docs and in one comment in src/quantlab/backtest/delisting.py, written by Claude Code from Michael's notes. No function body or test changed.
+
+## Research workbench cp3, Part 2: written by Michael, with skeletons from Claude chat
+
+settlement_cash in src/quantlab/backtest/delisting.py (commit e923374).
+
+- Michael worked out the formula from percent-change examples, then wrote the function and two short-position tests.
+- Claude chat provided the two-line skeleton, the test skeletons, and the cp3 specification.
+- Claude Code provided the example test and the stub.
 
 ## Research workbench cp2, Part 2: written by Michael, with the rule, a skeleton and guidance from Claude chat
 

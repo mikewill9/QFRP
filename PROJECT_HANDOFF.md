@@ -32,9 +32,8 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
-- Workbench CP3 (in progress): the backtester handles stocks that stop
-  trading. Part 1 is built; Part 2, Michael's function `settlement_cash`,
-  is pending. See "Workbench checkpoint 3" below.
+- Workbench CP3: the backtester handles stocks that stop trading. Part 2,
+  Michael's function `settlement_cash`, is done too. See "Workbench checkpoint 3" below.
 - Workbench CP2: a full run's shuffle count grows with k, and the ledger
   table shows adjusted p and verdict at today's k. Part 2, Michael's
   function `shuffles_for_full_run`, is done too. See "Workbench
@@ -56,7 +55,8 @@ Completed checkpoints:
 - Checkpoint 1: initial quantlab framework
 
 Latest state (2026-12-24): branch `workbench-cp3`, cut from master at
-b473147. `workbench-cp2` is merged into master. Use `git log` for anything
+b473147. `workbench-cp2` is merged into master. Part 1 is commits 1d5e284
+(code) and 5e9268e (docs); Part 2 is e923374. Use `git log` for anything
 after that.
 
 Before that: branch `workbench-cp2`, cut from master at
@@ -96,9 +96,9 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (744 passed, 1 xfailed, as of
+- Validate with: `python -m pytest` (747 passed, no xfails, as of
   2026-12-24 on the Mac, where the real cache is present; cp2 ended at 723
-  passed; the xfail is Michael's pending `settlement_cash`),
+  passed),
   `ruff check src scripts`, `mypy` (75 source files).
   `ruff check tests` reports 5 findings in tests/test_batch.py and
   tests/test_claims.py that predate workbench-cp1.
@@ -1061,14 +1061,14 @@ minute for 2,000 shuffles over 5 years, which matches the 62.7 s measured
 in cp1.
 
 
-## Workbench checkpoint 3 (workbench-cp3, Part 2 pending)
+## Workbench checkpoint 3 (workbench-cp3, done)
 
 Why: when a held stock's prices ended, the engine skipped its orders and
 kept the position at the last price forever, so a bankruptcy cost nothing.
 Real delisted-stock data is not in the project yet; this makes the
 backtester ready for it. Everything here was tested on made-up prices only.
 
-Part 1 (Claude Code, built):
+Part 1 (Claude Code, done, 1d5e284):
 
 - `Delisting(last_trade_date, delisting_return)` in
   `src/quantlab/backtest/delisting.py`. `BacktestEngine`,
@@ -1091,26 +1091,26 @@ Part 1 (Claude Code, built):
   (11 factors, clean and halted markets, three cost settings). The golden
   tests from cp1 also still pass.
 
-Part 2 (Michael, pending): `settlement_cash` in the same file, with one
-strict xfail example test in tests/test_settlement_cash.py. **Do not write
-its body.** WORKBENCH_TODO.md part E explains it. Until it is written, a
-backtest that reaches a settlement raises `NotImplementedError`.
+Part 2 (Michael, done, e923374): `settlement_cash` in the same file, plus
+two short-position tests in tests/test_settlement_cash.py. AI_USAGE.md says
+who did which part. **Do not rewrite its body or test values.**
+WORKBENCH_TODO.md part E keeps the explanation.
 
-Left out on purpose:
+Open items (known gaps, not started):
 
-- `run_experiment` and the config file do not accept delistings. The real
-  universe has no delisted stocks, and it first has to be decided how a
-  delisting assumption is logged and whether changing one is a new
-  hypothesis (k).
-- Some factors keep scoring a stock after it dies (LIMITATIONS.md).
-  Fix this before running on real delisted data.
+- **Factors can keep scoring a stock after it dies**, which leaves that
+  money in cash (details in LIMITATIONS.md). Fix this before loading real
+  delisted data.
+- **`run_experiment` does not accept delistings yet**, and neither does the
+  config file. Michael must first decide whether changing a delisting
+  assumption counts as a new hypothesis (k).
 
 
 # Current Development Stage
 
 The current focus is the research workbench. Checkpoint workbench-cp3,
-described just above, is waiting for Michael's `settlement_cash`
-(WORKBENCH_TODO.md part E).
+described just above, has all its code written. Still to do: push the
+branch, review it, and merge it to master. Its two open items are listed at the end of that section.
 
 What comes after cp3 has not been chosen. The remaining candidates in
 docs/research_roadmap.md section 4 are a point-in-time universe with

@@ -55,8 +55,9 @@ class Delisting:
 
 
 # ---------------------------------------------------------------------------
-# Checkpoint workbench-cp3, part E: a stub for Michael to write by hand. The
-# engine calls it once for every dead position it closes.
+# Checkpoint workbench-cp3, part E: written by hand by Michael (AI_USAGE.md
+# records who did which part). The engine calls it once for every dead
+# position it closes.
 # ---------------------------------------------------------------------------
 def settlement_cash(quantity: float, last_price: float, delisting_return: float) -> float:
     """The cash added to the account when a dead position closes.
