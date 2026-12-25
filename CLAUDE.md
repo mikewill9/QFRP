@@ -86,6 +86,12 @@ The current focus is the research workbench (checkpoints workbench-cp1 and
 workbench-cp2, Dec 2026, both done): one command takes a small config file,
 runs the backtest plus the permutation test, and logs the run permanently.
 
+Checkpoint workbench-cp3 (Dec 2026) makes the backtester handle stocks that
+stop trading. Part 1 (Claude Code) is built. Part 2 is Michael's:
+`settlement_cash` in `src/quantlab/backtest/delisting.py`
+(WORKBENCH_TODO.md part E). Do not write its body, and do not work out the
+short case for him: it is his to find.
+
 - `scripts/run_experiment.py <config.toml>` and the logic behind it in
   `src/quantlab/backtest/workbench.py`
 - the experiment ledger in `results/experiments/` (committed to git; it
@@ -95,11 +101,11 @@ runs the backtest plus the permutation test, and logs the run permanently.
 Michael is the only user. There is no web UI for the workbench.
 
 A full run's shuffle count grows with k (`shuffles_for_full_run`). The
-next checkpoint is not chosen yet; the candidates are in
+checkpoint after cp3 is not chosen yet; the candidates are in
 docs/research_roadmap.md section 4.
 
-Part of the workbench is Michael's own work and must stay that way. It is
-finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
+Part of the workbench is Michael's own work and must stay that way. The
+cp1 and cp2 parts are finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
 which part): `count_hypotheses`, `min_shuffles_to_pass` and
 `shuffles_for_full_run` in `analytics/significance.py`, the `FiftyTwoWeekHigh` factor in
 `research/factors/high_52w.py`, and his first experiment config,

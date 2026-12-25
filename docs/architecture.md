@@ -153,20 +153,37 @@ Rules:
   yields partial fills; `FillTiming.NEXT_OPEN` (default) or `SAME_CLOSE`.
 - `Portfolio(initial_capital)`: positions, cash, `equity`, `apply_fill`,
   `mark_to_market(prices)`, `weights()`, immutable `Ledger` of fills.
+  `settle(symbol, delisting_return, timestamp)` closes a dead position and
+  records a `SettlementEvent` in the ledger, separately from the fills.
 - `Strategy` ABC (`strategy.py`): `on_bar(context) -> list[Order] | None`;
   `TargetWeightStrategy` converts target-weight frames or callables into
   orders with rebalance scheduling.
-- `BacktestEngine(dataset, strategy, execution, initial_capital)`;
-  `run() -> BacktestResult` with `equity_curve`, `returns`, `weights`,
-  `positions`, `trades`, `costs_paid`, and `summary()` (delegates to
-  analytics).
+- `BacktestEngine(dataset, strategy, execution, initial_capital,
+  delistings=None)`; `run() -> BacktestResult` with `equity_curve`,
+  `returns`, `weights`, `positions`, `trades`, `settlements`,
+  `costs_paid`, and `summary()` (delegates to analytics).
+- Stocks that stop trading (`delisting.py`): `delistings` maps symbol ->
+  `Delisting(last_trade_date, delisting_return)`; both fields are required
+  (0.0 = paid the last price, -1.0 = worthless). Rules:
+  - on the first bar after `last_trade_date`, before any order fills, the
+    stock's pending orders are cancelled and its position is closed for
+    `settlement_cash(quantity, last_price, delisting_return)`, with no
+    costs. `last_price` is the position's last mark;
+  - nothing before that bar depends on the delisting, and strategies are
+    not told about it;
+  - a stock still held when its prices end before the data does, with no
+    entry, raises `BacktestError`. A gap where prices come back is a halt:
+    old mark kept, orders skipped. If a window is cut in the middle of a
+    halt the engine cannot tell the two apart and raises;
+  - an entry for an unknown symbol, or for a stock that still has prices
+    after its `last_trade_date`, raises before the run starts.
 - Shared research convention (`pipeline.py`), used by
   `notebooks/factor_research.ipynb` and `scripts/`: `TICKERS` (148 names),
   `DATA_START` (2004-01-01 price warmup), the portfolio/cost constants,
   `PRICE_FACTOR_BUILDERS` (the 11 price factors), `normalization()`
   (winsorize + z-score), `make_execution(cost_multiplier)` (scales spread
   and commission, not impact), and `run_ls_backtest(signal, ds,
-  cost_multiplier=1.0)`. Lives in `backtest` because it imports `research`.
+  cost_multiplier=1.0, delistings=None)`. Lives in `backtest` because it imports `research`.
   It also registers the 11 catalog factors by name (§4.2 registry).
 - Permutation test machinery (`permutation.py`), shared by
   `scripts/run_permutations.py` and the workbench: `PERIODS`, `DATA_END`,
@@ -174,7 +191,8 @@ Rules:
   off `signal_to_weights`' own output); `shuffle_zscores(zscores, dates,
   rng)`; `config_entropy(base_seed, factor, period)` (SHA-256 based, stable
   across processes and machines); `null_distribution(zscores, ds, entropy,
-  n, *, workers=1) -> (sharpes, turnover)`, the N shuffled gross backtests;
+  n, *, workers=1, delistings=None) -> (sharpes, turnover)`, the N shuffled
+  gross backtests (give it the same `delistings` as the real backtest);
   `check_cache_complete(...)` (raises `CacheIncompleteError`) and
   `load_warm_dataset()`. **Shuffle `i` always uses child seed `i`** of
   `SeedSequence(entropy)`, so results are identical for any `workers` and

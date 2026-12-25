@@ -1,6 +1,42 @@
-# Research workbench: Michael's parts (all done)
+# Research workbench: Michael's parts
 
-Nothing here is pending. Part D (checkpoint workbench-cp2) comes first, then parts A, B and C (workbench-cp1). The instructions are kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
+**Pending: part E, `settlement_cash` (checkpoint workbench-cp3).** Everything after it is done: part D (workbench-cp2), then parts A, B and C (workbench-cp1). The finished instructions are kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
+
+---
+
+## E. settlement_cash(quantity, last_price, delisting_return) (PENDING)
+
+Where: the bottom of `src/quantlab/backtest/delisting.py`, marked `>>> MICHAEL`. Until it is written, a backtest that has to close a dead position stops with `NotImplementedError`. Backtests with no delistings are not affected.
+
+**What it does.** A stock you hold has stopped trading for good. The engine is closing the position and asks one question: how much cash goes into the account? It gives you three numbers and wants one back (a `float`):
+
+- `quantity`: how many shares you hold. Negative means you are short.
+- `last_price`: the price the position was last valued at.
+- `delisting_return`: what happened to the value after the last trade, as a fraction of the last price. 0.0 means holders were paid the last price, -1.0 means the shares became worthless.
+
+The engine does the rest: it removes the position, adds your number to the cash, and writes the settlement in the ledger.
+
+**Why it exists.** You cannot sell a stock that no longer trades, so a normal sell order never fills. Before this checkpoint the engine kept such a stock forever at its last price. A company could go bankrupt and the backtest would still count the shares at full value.
+
+**Worked example (a long).** You hold 100 shares, the last price was $50, and the delisting return is -0.30.
+
+| step | value |
+|---|---|
+| what the position was worth at the last price | 100 x $50 = $5,000 |
+| what one share pays out: $50, less 30% of it | $35 |
+| cash added to the account | 100 x $35 = **$3,500** |
+
+This is the example test, in `tests/test_settlement_cash.py`.
+
+**The short case is yours.** Pick your own numbers, and work out on paper what has to happen to the cash when you are short and the stock dies. Do it before you write any code, then turn it into a test. The example test only checks a long, so it cannot tell you whether shorts are right.
+
+**The likely mistake.** Returning the profit or loss instead of the cash. In the example the position lost $1,500, but the answer is not -1,500. The position is about to disappear from the books, so the cash has to replace everything it was still worth.
+
+**When it is written:** delete the `xfail` marker on the example test (it is strict, so the suite fails if you leave it there), add your short test, and run `python -m pytest tests/test_settlement_cash.py tests/test_backtest_delisting.py`.
+
+**You should be able to answer.**
+1. In the example, by how much does total equity (cash plus positions) change on the settlement day, and why is it not +$3,500?
+2. `delisting_return` has no default, so you have to choose it every time. Suppose the code quietly used 0.0 whenever you forgot. Which kind of dead company would that get most wrong, and would a strategy that buys struggling stocks look better or worse than it really was?
 
 ---
 

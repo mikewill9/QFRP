@@ -427,6 +427,10 @@ not agreed.
    no amount of shuffling can remove it: the shuffle test checks for
    luck, not for whether the universe was fair. It is data-gated: free
    price sources carry no delisted names (Appendix A lists the options).
+   *(The backtester side was built in workbench-cp3: a dead stock's
+   position is settled in cash. The data is still missing. Once it exists,
+   the workbench runner also has to accept delistings, and factors must
+   stop scoring dead stocks; see LIMITATIONS.md.)*
 2. **A full-mode shuffle count that scales with k.** *(Done in
    workbench-cp2: a full run does 10 times the minimum needed to pass,
    never below 2,000. At k = 56 that is 11,200.)* Before cp2, full mode

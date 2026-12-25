@@ -32,6 +32,9 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
+- Workbench CP3 (in progress): the backtester handles stocks that stop
+  trading. Part 1 is built; Part 2, Michael's function `settlement_cash`,
+  is pending. See "Workbench checkpoint 3" below.
 - Workbench CP2: a full run's shuffle count grows with k, and the ledger
   table shows adjusted p and verdict at today's k. Part 2, Michael's
   function `shuffles_for_full_run`, is done too. See "Workbench
@@ -52,7 +55,11 @@ Completed checkpoints:
 - Checkpoint 2: research subsystem
 - Checkpoint 1: initial quantlab framework
 
-Latest state (2026-12-23): branch `workbench-cp2`, cut from master at
+Latest state (2026-12-24): branch `workbench-cp3`, cut from master at
+b473147. `workbench-cp2` is merged into master. Use `git log` for anything
+after that.
+
+Before that: branch `workbench-cp2`, cut from master at
 fc44812. `workbench-cp1` is merged: master, origin/master and
 workbench-cp1 were all at fc44812 when cp2 started. Part 1 is commits
 c8ca27b (code) and 3652016 (docs); Part 2 is 81230b6. Use `git log` for
@@ -89,10 +96,10 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (723 passed, no xfails, as of
-  2026-12-23 on the Mac, where the real cache is present; cp1 ended at 686
-  passed),
-  `ruff check src scripts`, `mypy` (74 source files).
+- Validate with: `python -m pytest` (744 passed, 1 xfailed, as of
+  2026-12-24 on the Mac, where the real cache is present; cp2 ended at 723
+  passed; the xfail is Michael's pending `settlement_cash`),
+  `ruff check src scripts`, `mypy` (75 source files).
   `ruff check tests` reports 5 findings in tests/test_batch.py and
   tests/test_claims.py that predate workbench-cp1.
 - One test, `test_real_cache_reproduces_shipped_result`, needs the real
@@ -1054,13 +1061,58 @@ minute for 2,000 shuffles over 5 years, which matches the 62.7 s measured
 in cp1.
 
 
+## Workbench checkpoint 3 (workbench-cp3, Part 2 pending)
+
+Why: when a held stock's prices ended, the engine skipped its orders and
+kept the position at the last price forever, so a bankruptcy cost nothing.
+Real delisted-stock data is not in the project yet; this makes the
+backtester ready for it. Everything here was tested on made-up prices only.
+
+Part 1 (Claude Code, built):
+
+- `Delisting(last_trade_date, delisting_return)` in
+  `src/quantlab/backtest/delisting.py`. `BacktestEngine`,
+  `run_ls_backtest` and `null_distribution` (serial and parallel) take
+  `delistings`, a mapping from symbol to `Delisting`. There is no default
+  return.
+- On the first bar after the last trade date, before orders fill, pending
+  orders for the stock are cancelled and the position is closed with
+  `settlement_cash`, at no cost. It is recorded in `result.settlements`
+  and not in `result.trades`, because nothing was traded.
+- A held stock whose prices end early with no entry raises
+  `BacktestError`. A gap where prices come back is a halt and behaves as
+  before.
+- No lookahead: tests compare the same market with and without the stock
+  dying. Equity, positions, weights and costs up to the last trade date
+  are identical, including when orders fill on that date or are waiting
+  overnight.
+- With no delistings nothing changed. The engine from b473147 and the new
+  one gave exactly equal output on 216 made-up backtests and shuffle runs
+  (11 factors, clean and halted markets, three cost settings). The golden
+  tests from cp1 also still pass.
+
+Part 2 (Michael, pending): `settlement_cash` in the same file, with one
+strict xfail example test in tests/test_settlement_cash.py. **Do not write
+its body.** WORKBENCH_TODO.md part E explains it. Until it is written, a
+backtest that reaches a settlement raises `NotImplementedError`.
+
+Left out on purpose:
+
+- `run_experiment` and the config file do not accept delistings. The real
+  universe has no delisted stocks, and it first has to be decided how a
+  delisting assumption is logged and whether changing one is a new
+  hypothesis (k).
+- Some factors keep scoring a stock after it dies (LIMITATIONS.md).
+  Fix this before running on real delisted data.
+
+
 # Current Development Stage
 
-The current focus is the research workbench. Checkpoint workbench-cp2,
-described just above, is done, and nothing in WORKBENCH_TODO.md is
-pending.
+The current focus is the research workbench. Checkpoint workbench-cp3,
+described just above, is waiting for Michael's `settlement_cash`
+(WORKBENCH_TODO.md part E).
 
-What comes after cp2 has not been chosen. The remaining candidates in
+What comes after cp3 has not been chosen. The remaining candidates in
 docs/research_roadmap.md section 4 are a point-in-time universe with
 delisted stocks, and adding rebalance frequency and costs to the
 hypothesis identity when they become configurable. Confirm with Michael
