@@ -10,8 +10,9 @@ from quantlab.backtest.costs import (
     ZeroCommission,
     ZeroSlippage,
 )
+from quantlab.backtest.delisting import Delisting, settlement_cash
 from quantlab.backtest.engine import BacktestEngine
-from quantlab.backtest.events import FillEvent, MarketEvent, OrderEvent
+from quantlab.backtest.events import FillEvent, MarketEvent, OrderEvent, SettlementEvent
 from quantlab.backtest.execution import ExecutionSimulator, FillTiming
 from quantlab.backtest.orders import Order, OrderType
 from quantlab.backtest.portfolio import Ledger, Portfolio
@@ -29,6 +30,7 @@ __all__ = [
     "BarContext",
     "BpsCommission",
     "CommissionModel",
+    "Delisting",
     "ExecutionSimulator",
     "FillEvent",
     "FillTiming",
@@ -40,11 +42,13 @@ __all__ = [
     "OrderType",
     "PerShareCommission",
     "Portfolio",
+    "SettlementEvent",
     "SlippageModel",
     "Strategy",
     "TargetWeightStrategy",
     "VolumeImpactSlippage",
     "ZeroCommission",
     "ZeroSlippage",
+    "settlement_cash",
     "signal_to_weights",
 ]

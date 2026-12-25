@@ -1,7 +1,8 @@
 """Portfolio accounting.
 
-Cash and positions change *only* through :meth:`Portfolio.apply_fill`, which
-enforces the accounting identity at every step:
+Cash and positions change *only* through :meth:`Portfolio.apply_fill` (a
+trade) and :meth:`Portfolio.settle` (closing a stock that stopped trading).
+Both keep the accounting identity at every step:
 
     equity = cash + sum(position_qty * last_mark_price)
 
@@ -14,27 +15,41 @@ fees or margin interest; add them via cost models if needed).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import fields
 
 import pandas as pd
 
-from quantlab.backtest.events import FillEvent
+from quantlab.backtest.delisting import settlement_cash
+from quantlab.backtest.events import FillEvent, SettlementEvent
 from quantlab.exceptions import BacktestError
 
 __all__ = ["Ledger", "Portfolio"]
 
 
 class Ledger:
-    """Append-only record of every fill, exportable as a DataFrame."""
+    """Append-only record of every fill, exportable as a DataFrame.
+
+    Settlements of delisted positions are recorded separately, because they
+    are not trades: ``fills``, ``len()`` and ``to_frame()`` cover fills only.
+    """
 
     def __init__(self) -> None:
         self._fills: list[FillEvent] = []
+        self._settlements: list[SettlementEvent] = []
 
     def record(self, fill: FillEvent) -> None:
         self._fills.append(fill)
 
+    def record_settlement(self, settlement: SettlementEvent) -> None:
+        self._settlements.append(settlement)
+
     @property
     def fills(self) -> tuple[FillEvent, ...]:
         return tuple(self._fills)
+
+    @property
+    def settlements(self) -> tuple[SettlementEvent, ...]:
+        return tuple(self._settlements)
 
     def __len__(self) -> int:
         return len(self._fills)
@@ -59,6 +74,13 @@ class Ledger:
                 "slippage_cost": [f.slippage_cost for f in self._fills],
                 "order_id": [f.order_id for f in self._fills],
             }
+        )
+
+    def settlements_to_frame(self) -> pd.DataFrame:
+        """One row per settlement; the columns are SettlementEvent's fields."""
+        columns = [f.name for f in fields(SettlementEvent)]
+        return pd.DataFrame(
+            [[getattr(s, c) for c in columns] for s in self._settlements], columns=columns
         )
 
 
@@ -86,6 +108,32 @@ class Portfolio:
         # A fill is also the freshest mark we have for the symbol.
         self._marks[fill.symbol] = fill.price
         self.ledger.record(fill)
+
+    def settle(
+        self, symbol: str, delisting_return: float, timestamp: pd.Timestamp
+    ) -> SettlementEvent:
+        """Close the position in a stock that stopped trading.
+
+        The position disappears, ``settlement_cash`` is added to cash, and
+        the settlement is recorded. No commission or slippage: nothing is
+        traded.
+        """
+        if symbol not in self._positions:
+            raise BacktestError(f"No position in {symbol} to settle")
+        quantity, last_price = self._positions[symbol], self._marks[symbol]
+        cash = settlement_cash(quantity, last_price, delisting_return)
+        self.cash += cash
+        del self._positions[symbol]
+        settlement = SettlementEvent(
+            timestamp=timestamp,
+            symbol=symbol,
+            quantity=quantity,
+            last_price=last_price,
+            delisting_return=delisting_return,
+            cash=cash,
+        )
+        self.ledger.record_settlement(settlement)
+        return settlement
 
     def mark_to_market(self, prices: pd.Series) -> float:
         """Update marks from ``prices`` (NaN entries keep the old mark).

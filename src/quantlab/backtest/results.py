@@ -13,6 +13,7 @@ from typing import Any
 import pandas as pd
 
 from quantlab.analytics.performance import performance_summary
+from quantlab.backtest.portfolio import Ledger
 from quantlab.types import WideFrame
 
 __all__ = ["BacktestResult"]
@@ -35,6 +36,10 @@ class BacktestResult:
         Position quantities per bar.
     trades:
         One row per fill (timestamp, symbol, quantity, price, costs).
+    settlements:
+        One row per position closed because its stock stopped trading
+        (timestamp, symbol, quantity held, last_price, delisting_return,
+        cash). These are not trades and are not in ``trades``.
     costs_paid:
         Total commission + slippage dollars charged per bar.
     metadata:
@@ -49,6 +54,7 @@ class BacktestResult:
     costs_paid: pd.Series
     initial_capital: float
     metadata: dict[str, Any] = field(default_factory=dict)
+    settlements: pd.DataFrame = field(default_factory=lambda: Ledger().settlements_to_frame())
 
     @property
     def final_equity(self) -> float:

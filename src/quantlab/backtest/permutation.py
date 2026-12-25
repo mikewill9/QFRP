@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -34,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 from quantlab.analytics.significance import permute_within_date
+from quantlab.backtest.delisting import Delisting
 from quantlab.backtest.pipeline import (
     DATA_START,
     GROSS,
@@ -159,25 +160,34 @@ def config_entropy(base_seed: int, factor: str, period: str) -> list[int]:
 # ---------------------------------------------------------------------------
 # Filled once per worker process by _init_null_worker, so the score frame and
 # the dataset are sent to each worker once instead of once per shuffle.
-_NULL_STATE: tuple[pd.DataFrame, MarketDataset, pd.DatetimeIndex] | None = None
+_NullState = tuple[
+    pd.DataFrame, MarketDataset, pd.DatetimeIndex, Mapping[str, Delisting] | None
+]
+_NULL_STATE: _NullState | None = None
 
 
 def _init_null_worker(
-    zscores: pd.DataFrame, ds: MarketDataset, dates: pd.DatetimeIndex
+    zscores: pd.DataFrame,
+    ds: MarketDataset,
+    dates: pd.DatetimeIndex,
+    delistings: Mapping[str, Delisting] | None,
 ) -> None:
     global _NULL_STATE
-    _NULL_STATE = (zscores, ds, dates)
+    _NULL_STATE = (zscores, ds, dates, delistings)
 
 
 def _one_shuffle(
     zscores: pd.DataFrame,
     ds: MarketDataset,
     dates: pd.DatetimeIndex,
+    delistings: Mapping[str, Delisting] | None,
     seed: np.random.SeedSequence,
 ) -> tuple[float, float]:
     """One shuffled gross backtest: (Sharpe, annualized turnover)."""
     shuffled = shuffle_zscores(zscores, dates, np.random.default_rng(seed))
-    summary = run_ls_backtest(shuffled, ds, frictionless=True).summary()
+    summary = run_ls_backtest(
+        shuffled, ds, frictionless=True, delistings=delistings
+    ).summary()
     return float(summary["sharpe"]), float(summary["annualized_turnover"])
 
 
@@ -187,8 +197,8 @@ def _null_chunk(
     """Worker entry point: run the shuffles in ``chunk``, tagged by index."""
     if _NULL_STATE is None:  # pragma: no cover - worker started without initializer
         raise BacktestError("null worker has no data; start it with _init_null_worker")
-    zscores, ds, dates = _NULL_STATE
-    return [(i, *_one_shuffle(zscores, ds, dates, seed)) for i, seed in chunk]
+    zscores, ds, dates, delistings = _NULL_STATE
+    return [(i, *_one_shuffle(zscores, ds, dates, delistings, seed)) for i, seed in chunk]
 
 
 def null_distribution(
@@ -198,6 +208,7 @@ def null_distribution(
     n: int,
     *,
     workers: int = 1,
+    delistings: Mapping[str, Delisting] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Gross Sharpe and annualized turnover of ``n`` shuffled backtests.
 
@@ -205,7 +216,8 @@ def null_distribution(
     Shuffle ``i`` uses child seed ``i`` of ``SeedSequence(entropy)`` and its
     result is stored at position ``i``, so the returned arrays are identical
     for any ``workers`` (1 runs in this process; more spreads the shuffles
-    over that many worker processes).
+    over that many worker processes). Pass the same ``delistings`` as the
+    real backtest got, or the two are not comparable.
     """
     if n < 1:
         raise BacktestError(f"n must be >= 1, got {n}")
@@ -219,7 +231,7 @@ def null_distribution(
 
     if workers == 1:
         for i, seed in enumerate(seeds):
-            sharpes[i], turnover[i] = _one_shuffle(zscores, ds, dates, seed)
+            sharpes[i], turnover[i] = _one_shuffle(zscores, ds, dates, delistings, seed)
         return sharpes, turnover
 
     # Several small chunks per worker keeps the load even when some shuffles
@@ -229,7 +241,9 @@ def null_distribution(
     indexed = list(enumerate(seeds))
     chunks = [indexed[lo : lo + size] for lo in range(0, n, size)]
     with ProcessPoolExecutor(
-        max_workers=workers, initializer=_init_null_worker, initargs=(zscores, ds, dates)
+        max_workers=workers,
+        initializer=_init_null_worker,
+        initargs=(zscores, ds, dates, delistings),
     ) as pool:
         for results in pool.map(_null_chunk, chunks):
             for i, sharpe, turn in results:

@@ -20,7 +20,7 @@ never the reverse.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from quantlab.backtest.costs import (
     PerShareCommission,
@@ -28,6 +28,7 @@ from quantlab.backtest.costs import (
     ZeroCommission,
     ZeroSlippage,
 )
+from quantlab.backtest.delisting import Delisting
 from quantlab.backtest.engine import BacktestEngine
 from quantlab.backtest.execution import ExecutionSimulator
 from quantlab.backtest.results import BacktestResult
@@ -170,11 +171,14 @@ def run_ls_backtest(
     *,
     cost_multiplier: float = 1.0,
     frictionless: bool = False,
+    delistings: Mapping[str, Delisting] | None = None,
 ) -> BacktestResult:
     """Long/short backtest of ``signal_frame`` on ``ds``.
 
     Costed at ``cost_multiplier`` x the 1x setting, or cost-free with
-    ``frictionless=True`` (see :func:`make_execution`).
+    ``frictionless=True`` (see :func:`make_execution`). ``delistings`` says
+    what happened to stocks that stop trading (see
+    :class:`~quantlab.backtest.engine.BacktestEngine`).
     """
     weights = signal_to_weights(
         signal_frame,
@@ -189,4 +193,5 @@ def run_ls_backtest(
         strategy,
         make_execution(cost_multiplier, frictionless=frictionless),
         initial_capital=INITIAL_CAPITAL,
+        delistings=delistings,
     ).run()

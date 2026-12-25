@@ -403,7 +403,7 @@ def test_a_longer_full_run_starts_with_the_same_shuffles(synth, tracker, monkeyp
 def test_first_2000_shuffles_of_an_11200_run_use_the_old_seeds(synth, monkeypatch):
     """The real counts. Each backtest is replaced by one draw from its seed."""
 
-    def draw_only(zscores, ds, dates, seed):
+    def draw_only(zscores, ds, dates, delistings, seed):
         return float(np.random.default_rng(seed).random()), 0.0
 
     monkeypatch.setattr(permutation, "_one_shuffle", draw_only)
