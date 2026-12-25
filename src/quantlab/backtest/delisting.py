@@ -66,5 +66,5 @@ def settlement_cash(quantity: float, last_price: float, delisting_return: float)
     ``delisting_return`` is 0.0 if holders were paid the last price and -1.0
     if the shares became worthless.
     """
-    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part E)
-    raise NotImplementedError("settlement_cash is not written yet: WORKBENCH_TODO.md part E")
+    final_price = last_price * (1 + delisting_return)
+    return quantity * final_price
