@@ -137,9 +137,8 @@ def drop_dead_scores(scores: WideFrame, close: WideFrame) -> WideFrame:
     price on a date gets no score (NaN) on that date. It keeps its score on
     its last trading day. All other scores are unchanged.
     """
-    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part F)
-    return scores
-
+    return scores.where(close.notna())
+ 
 
 def normalization() -> SignalPipeline:
     """Per-date winsorize (1%/99%) then z-score: comparable cross-sectional scores."""
