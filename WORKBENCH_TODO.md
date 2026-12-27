@@ -1,6 +1,76 @@
-# Research workbench: Michael's parts (all written)
+# Research workbench: Michael's parts
 
-**The code for workbench-cp3 is done. Still to do: push the branch, review it, and merge it to master.** No hand-written part is pending.
+**To do now (checkpoint workbench-cp4): parts F and G.** Everything below them (parts A to E) is done and merged to master.
+
+| Part | What | Where | Example test (strict xfail) |
+|---|---|---|---|
+| F | `drop_dead_scores` | `src/quantlab/backtest/pipeline.py` | `tests/test_drop_dead_scores.py` |
+| G | a change to `count_hypotheses` | `src/quantlab/analytics/significance.py` | the last test in `tests/test_significance_workbench.py` |
+
+They do not depend on each other, so do them in either order. "Strict xfail" means the example test is expected to fail now, and the suite complains when it starts passing. That is your signal to delete the marker.
+
+---
+
+## F. drop_dead_scores(scores, close)
+
+Where: `src/quantlab/backtest/pipeline.py`, at the `>>> MICHAEL` note. It is already called in the two places that need it (`run_experiment` and `scripts/run_permutations.py`), on the raw factor scores, before normalization. For now it hands the scores back unchanged.
+
+**What it does.** You get two tables of the same shape, one row per date and one column per stock: the factor's scores and the close prices. Give back the scores, except that a stock with no close price on a date has no score (NaN) on that date. Every other score stays exactly as it was.
+
+**Why it exists.** Some factors keep scoring a stock after it is gone, because they look at older prices. On made-up prices, momentum goes on for 21 more days (it skips the latest month), pca_reversal for 4, and ewma_vol until the end of the data. If a dead stock has one of the best scores, the portfolio picks it, the order cannot fill, and that slice of the money sits in cash. It also takes the place of a stock you could have bought.
+
+**Worked example.** DEAD trades for the last time on January 4.
+
+| date | DEAD close | DEAD score in | DEAD score out |
+|---|---|---|---|
+| Jan 3 | 50 | 0.5 | 0.5 |
+| Jan 4 (last trading day) | 40 | 0.7 | **0.7** |
+| Jan 5 | none | 0.9 | **none** |
+| Jan 6 | none | 0.8 | **none** |
+
+A second stock, LIVE, has a price every day, so none of its scores change. This is the example test.
+
+**The likely mistake.** Writing 0 instead of "no score". Zero is a real score: the stock still gets ranked against the others and can still be picked. Missing means it is left out of the ranking.
+
+**When it is written:** delete the `xfail` marker, add at least one short test of your own, and run `python -m pytest tests/test_drop_dead_scores.py tests/test_workbench_delistings.py tests/test_backtest_permutation.py`. No result you already have should change: on the real price cache the rule removes no score from any of the 11 factors (checked 2026-12-26).
+
+**You should be able to answer.**
+1. DEAD keeps its score on January 4 even though it never trades again. Why would removing that score be cheating?
+2. Normalization turns each day's scores into "how far from that day's average". Why do the dead scores have to go before that step and not after it?
+
+---
+
+## G. count_hypotheses: a different delisting_return is a different hypothesis
+
+Where: your own function in `src/quantlab/analytics/significance.py`. Claude Code has not touched it. The docstring lists what makes two runs the same, so update that too.
+
+**What it does.** Today two runs are the same hypothesis when factor, factor_params, start and end all match. From now on `delisting_return` has to match as well. The ledger table has that column. It is blank for all 56 existing entries, because they assumed nothing.
+
+**Why it exists.** When a stock dies and the data does not say what holders got, you have to assume something, and the assumption can decide the result. If you could try -30%, then -100%, then 0% and keep the best one while k stayed the same, that would be three tries for the price of one. So the rule is: name ONE main assumption before the run, and it counts once. Changing it later is a new hypothesis. Side checks are listed in advance, can never pass, and do not raise k.
+
+Until this is written, `run_experiment` refuses every config that has a `delisting_return`, because k would be too low. It finds out by trying your function on five made-up rows, so the refusal ends by itself once the function is right.
+
+**Worked example.** Same factor, parameters and dates in every row.
+
+| run | delisting_return | mode | new hypothesis? |
+|---|---|---|---|
+| 1 | -0.3 | quick | yes, the first |
+| 2 | -1.0 | full | yes, a different assumption |
+| 3 | -0.3 | full | no, same as run 1 |
+
+Expected: **2**. This is the example test.
+
+**The likely mistake.** Forgetting the blanks. Two runs that are both blank made the same (empty) assumption, so they match each other, and a blank never matches a number. Two checks: `python scripts/show_ledger.py` must still say k = 56, and your older tests must still pass. Look at the columns in the tables those tests build before you decide how to handle them.
+
+**When it is written:** delete the `xfail` marker, add at least one short test of your own (blanks are a good subject), and run `python -m pytest tests/test_significance_workbench.py tests/test_workbench_delistings.py tests/test_backtest_workbench.py`.
+
+**You should be able to answer.**
+1. A run has a main assumption of -0.3 and side checks at -1.0 and 0.0. By how much does k go up, and why is that fair when three different results get printed?
+2. The run at -0.3 does not pass, but its side check at 0.0 has a tiny p-value. You now run it again with 0.0 as the main assumption. What happens to k, and why is this second run weaker evidence than its p-value suggests?
+
+---
+
+# Workbench-cp3 and cp2: parts E and D (done)
 
 Part E (checkpoint workbench-cp3) comes first, then part D (workbench-cp2), then parts A, B and C (workbench-cp1). The instructions are kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
 
@@ -275,7 +345,7 @@ This is the example test (it also has a second stock that only ever rises, which
 
 ---
 
-## Finishing checklist (all done)
+## Finishing checklist for cp1 (all done)
 - `python3 -m pytest` is fully green with no xfail, and no stub marker is left in any `.py` file.
 - AI_USAGE.md records the three Part 2 items with their commit hashes. They are listed in their own section rather than under "Hand-written (Michael)", because Claude chat supplied skeletons and hints and the disclosure says so item by item.
 - The commits are tagged in their messages (see the Status table at the top).

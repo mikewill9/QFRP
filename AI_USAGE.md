@@ -41,6 +41,8 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 
 - Research workbench cp3, wrap-up (branch workbench-cp3): the edits that mark settlement_cash as written and list the open items, in the docs and in one comment in src/quantlab/backtest/delisting.py, written by Claude Code from Michael's notes. No function body or test changed.
 
+- Research workbench checkpoint workbench-cp4, Part 1 (branch workbench-cp4): making the experiment runner ready for delisted stocks. Claude Code wrote the delisting_return and delisting_side_checks config fields, the DelistedStock class, passing delistings through run_experiment, the side checks, the delisting_return ledger column, the refusal while count_hypotheses does not know about delisting_return, and the report lines (src/quantlab/backtest/workbench.py, delisting.py); the count of stocks held at the end that last traded on the final bar (engine.py); their tests (tests/test_workbench_delistings.py, and additions to tests/test_backtest_delisting.py, tests/test_backtest_permutation.py and tests/test_backtest_workbench.py), including an engine test with hand-computed final equity that uses Michael's settlement_cash; and the doc updates. For Part 2, Claude Code wrote the drop_dead_scores stub, its docstring and the two calls to it, one example test each for drop_dead_scores and the count_hypotheses change (tests/test_drop_dead_scores.py, tests/test_significance_workbench.py), and WORKBENCH_TODO.md parts F and G. It did not write the body of drop_dead_scores and did not edit count_hypotheses. The specification was drafted by Claude chat. The rule (one main delisting assumption per experiment, side checks that never pass, k goes up when the main assumption changes) was proposed by Claude chat after Michael reasoned that k goes up when an assumption is not written down first, and Michael approved it.
+
 ## Research workbench cp3, Part 2: written by Michael, with skeletons from Claude chat
 
 settlement_cash in src/quantlab/backtest/delisting.py (commit e923374).
@@ -86,7 +88,7 @@ Claude Code wrote the stubs, the docstrings and one example test per item (see P
 ## Methodology decisions (made by Michael after reviewing options with Claude)
 
 - Zero-cost significance test, Bonferroni correction, verdict cutoffs, dropping roll_spread, featuring the survivorship result
-- Research workbench, checkpoints workbench-cp1, workbench-cp2 and workbench-cp3: the specifications (prompts) were drafted by Claude chat. Michael set the direction (a research platform for his own use), chose among the options, and approved each commit. The cp1 specification covered a required hypothesis, quick runs as a screen that can never pass, a committed ledger, and which parts are hand-written. Design choices Claude Code made inside it are listed for Michael's review at the end of WORKBENCH_TODO.md
+- Research workbench, checkpoints workbench-cp1 to workbench-cp4: the specifications (prompts) were drafted by Claude chat. Michael set the direction (a research platform for his own use), chose among the options, and approved each commit. The cp1 specification covered a required hypothesis, quick runs as a screen that can never pass, a committed ledger, and which parts are hand-written. Design choices Claude Code made inside it are listed for Michael's review at the end of WORKBENCH_TODO.md
 
 Bhavik's Work Documentation
 

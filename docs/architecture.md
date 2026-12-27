@@ -176,7 +176,12 @@ Rules:
     old mark kept, orders skipped. If a window is cut in the middle of a
     halt the engine cannot tell the two apart and raises;
   - an entry for an unknown symbol, or for a stock that still has prices
-    after its `last_trade_date`, raises before the run starts.
+    after its `last_trade_date`, raises before the run starts;
+  - a stock whose last trade is on the final bar is never settled. If held it
+    keeps its last price and is counted in
+    `metadata["n_held_delisted_at_end"]`.
+  `DelistedStock(last_trade_date, known_return)` is what the data says
+  (`None` = unknown); `settled_at(assumed_return)` turns it into a `Delisting`.
 - Shared research convention (`pipeline.py`), used by
   `notebooks/factor_research.ipynb` and `scripts/`: `TICKERS` (148 names),
   `DATA_START` (2004-01-01 price warmup), the portfolio/cost constants,
@@ -185,6 +190,10 @@ Rules:
   and commission, not impact), and `run_ls_backtest(signal, ds,
   cost_multiplier=1.0, delistings=None)`. Lives in `backtest` because it imports `research`.
   It also registers the 11 catalog factors by name (§4.2 registry).
+  `drop_dead_scores(scores, close)` is applied to raw factor scores, before
+  `normalization()`, by the workbench and `scripts/run_permutations.py`: no
+  close price, no score. (Stub until Michael writes it: returns the scores
+  unchanged.)
 - Permutation test machinery (`permutation.py`), shared by
   `scripts/run_permutations.py` and the workbench: `PERIODS`, `DATA_END`,
   `COST_MULTIPLIERS`, `DEFAULT_BASE_SEED`; `rebalance_dates(zscores)` (read
@@ -204,8 +213,9 @@ Rules:
   TOML config with fields `name`, `factor`, `period` OR `start`+`end`,
   `mode` (`"quick"` = 200 shuffles, `"full"` = as many as
   `shuffles_for_full_run(k)` says) and `hypothesis`
-  (required; a blank one is refused). `run_experiment(config, dataset,
-  tracker, *, workers, base_seed, repo_dir, echo) -> ExperimentResult`
+  (required; a blank one is refused), plus optional `delisting_return` and
+  `delisting_side_checks`. `run_experiment(config, dataset, tracker, *,
+  delistings, workers, base_seed, repo_dir, echo) -> ExperimentResult`
   takes the dataset as an argument (tests inject the synthetic market; the
   script loads the real cache and never downloads), computes the factor on
   the full history and trims to the window, runs the real backtest gross
@@ -226,6 +236,16 @@ Rules:
   - a full run seeds exactly as `run_permutations.py` does, so its first
     2,000 shuffles are the shipped 2,000 for a shipped config; a quick run
     uses a separate seed stream;
+  - `delistings` maps symbol -> `DelistedStock`. Unknown outcomes use the
+    config's `delisting_return` (the main assumption); known returns are
+    never replaced. It is required when a stock with an unknown outcome has
+    its last trade inside the window, refused when none does, and refused
+    while `count_hypotheses` does not count it. Real and shuffled backtests
+    get the same delistings;
+  - each value in `delisting_side_checks` is run gross with `QUICK_SHUFFLES`
+    shuffles (the first ones of the main run) and logged as metrics of the
+    same run, `side_check[<value>].*`, labelled `SIDE CHECK, cannot confirm`.
+    It has no verdict and does not affect k;
   - unknown factor, a window outside the data, or too little warm-up for
     the factor's `min_history` raise `ConfigError` before anything is
     logged; a run that crashes after starting is logged as `failed`.

@@ -32,6 +32,8 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
+- Workbench CP4 (in progress): the workbench is ready for delisted stocks.
+  Part 1 is built; Part 2 (Michael's) is not. See "Workbench checkpoint 4".
 - Workbench CP3: the backtester handles stocks that stop trading. Part 2,
   Michael's function `settlement_cash`, is done too. See "Workbench checkpoint 3" below.
 - Workbench CP2: a full run's shuffle count grows with k, and the ledger
@@ -54,7 +56,11 @@ Completed checkpoints:
 - Checkpoint 2: research subsystem
 - Checkpoint 1: initial quantlab framework
 
-Latest state (2026-12-24): branch `workbench-cp3`, cut from master at
+Latest state (2026-12-26): branch `workbench-cp4`, cut from master at
+38ccb34. `workbench-cp3` is merged: master and origin/master were both at
+38ccb34 when cp4 started. Use `git log` for anything after that.
+
+Before that: branch `workbench-cp3`, cut from master at
 b473147. `workbench-cp2` is merged into master. Part 1 is commits 1d5e284
 (code) and 5e9268e (docs); Part 2 is e923374. Use `git log` for anything
 after that.
@@ -96,9 +102,9 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (747 passed, no xfails, as of
-  2026-12-24 on the Mac, where the real cache is present; cp2 ended at 723
-  passed),
+- Validate with: `python -m pytest` (776 passed and 2 xfailed, as of
+  2026-12-26 on the Mac, where the real cache is present; the xfails are the
+  example tests for cp4 Part 2; cp3 ended at 747 passed),
   `ruff check src scripts`, `mypy` (75 source files).
   `ruff check tests` reports 5 findings in tests/test_batch.py and
   tests/test_claims.py that predate workbench-cp1.
@@ -1096,23 +1102,69 @@ two short-position tests in tests/test_settlement_cash.py. AI_USAGE.md says
 who did which part. **Do not rewrite its body or test values.**
 WORKBENCH_TODO.md part E keeps the explanation.
 
-Open items (known gaps, not started):
+Its two open items (factors scoring dead stocks, and `run_experiment` not
+taking delistings) are what checkpoint 4 is about.
 
-- **Factors can keep scoring a stock after it dies**, which leaves that
-  money in cash (details in LIMITATIONS.md). Fix this before loading real
-  delisted data.
-- **`run_experiment` does not accept delistings yet**, and neither does the
-  config file. Michael must first decide whether changing a delisting
-  assumption counts as a new hypothesis (k).
+
+## Workbench checkpoint 4 (workbench-cp4, Part 2 pending)
+
+Goal: the workbench is ready for delisted stocks. Made-up data only: nothing
+was downloaded, no run was added to the ledger, and k is still 56.
+
+The rule (decided 2026-12-26):
+
+- Each experiment names ONE main delisting assumption before it runs. Only
+  that one gets a verdict, and it counts once toward k.
+- Other assumptions can be listed in advance as side checks. They are logged
+  but can never pass, and they do not raise k.
+- Changing the main assumption later is a new hypothesis: k goes up by 1.
+
+Part 1 (Claude Code):
+
+- Config: optional `delisting_return` and `delisting_side_checks` (a list).
+  There is no default. `delisting_return` is required when a stock with an
+  unknown outcome has its last trade inside the test window, and refused when
+  none does, because it would then change nothing and still raise k.
+- `run_experiment(..., delistings={symbol: DelistedStock(last_trade_date,
+  known_return)})`, with `known_return=None` for unknown. Known returns are
+  never replaced. The real backtests and the shuffles get the same delistings.
+- A side check is a gross backtest plus `QUICK_SHUFFLES` shuffles. It uses
+  the first shuffles of the main run, so only the assumption differs. It is
+  logged in the same run and labelled `SIDE CHECK, cannot confirm`.
+- The ledger has a `delisting_return` column, blank for the 56 existing
+  entries, which were not edited.
+- A held stock whose last trade is on the final bar keeps its last price, as
+  before. It is now counted in the result metadata
+  (`n_held_delisted_at_end`) and the report warns about it.
+- `scripts/run_experiment.py` passes no delistings, because the real cache
+  has no delisted stocks. Loading them is the next data step.
+- Checked on 2026-12-26: 71 runs without delistings (12 factors, clean and
+  halted made-up markets, both the runner and `run_permutations.py`) are
+  identical to the code at 38ccb34.
+
+Part 2 (Michael, not written yet; WORKBENCH_TODO.md parts F and G):
+
+- F. `drop_dead_scores(scores, close)` in `pipeline.py`. The stub returns the
+  scores unchanged. On the real cache the rule changes no score of any of
+  the 11 factors, because no stock on that list stops trading.
+- G. `count_hypotheses` must treat a different `delisting_return` as a
+  different hypothesis. Until it does, `run_experiment` refuses any run with
+  a `delisting_return`. The refusal ends by itself once the function is right.
+
+**Do not write either one for him.** Give one hint at a time if he is stuck.
+
+Open item (undecided): does testing an old factor again on a universe with
+delisted stocks count as a new hypothesis? As built, it raises k only if the
+run has a `delisting_return`. Decide this before the first real run.
 
 
 # Current Development Stage
 
-The current focus is the research workbench. Checkpoint workbench-cp3,
-described just above, has all its code written. Still to do: push the
-branch, review it, and merge it to master. Its two open items are listed at the end of that section.
+The current focus is the research workbench. Checkpoint workbench-cp4,
+described just above, has Part 1 built. Still to do: Michael's parts F and G,
+then review and merge. workbench-cp3 is merged.
 
-What comes after cp3 has not been chosen. The remaining candidates in
+What comes after cp4 has not been chosen. The remaining candidates in
 docs/research_roadmap.md section 4 are a point-in-time universe with
 delisted stocks, and adding rebalance frequency and costs to the
 hypothesis identity when they become configurable. Confirm with Michael

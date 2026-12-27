@@ -88,7 +88,13 @@ runs the backtest plus the permutation test, and logs the run permanently.
 
 Checkpoint workbench-cp3 (Dec 2026) makes the backtester handle stocks that
 stop trading. Part 1 (Claude Code) and Part 2 (Michael's `settlement_cash`)
-are both done.
+are both done and merged.
+
+Checkpoint workbench-cp4 (Dec 2026) makes the workbench ready for delisted
+stocks. Part 1 (Claude Code) is built. Part 2 is Michael's and is not written
+yet: `drop_dead_scores` in `backtest/pipeline.py`, and a change to
+`count_hypotheses` so that a different `delisting_return` is a different
+hypothesis (WORKBENCH_TODO.md parts F and G). Do not write them for him.
 
 - `scripts/run_experiment.py <config.toml>` and the logic behind it in
   `src/quantlab/backtest/workbench.py`
@@ -99,7 +105,7 @@ are both done.
 Michael is the only user. There is no web UI for the workbench.
 
 A full run's shuffle count grows with k (`shuffles_for_full_run`). The
-checkpoint after cp3 is not chosen yet; the candidates are in
+checkpoint after cp4 is not chosen yet; the candidates are in
 docs/research_roadmap.md section 4.
 
 Part of the workbench is Michael's own work and must stay that way. The
