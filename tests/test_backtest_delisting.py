@@ -4,6 +4,7 @@
 (tests/test_settlement_cash.py). Here it is replaced by a fake that always
 returns FAKE_CASH, so these tests check what the engine does around it (when
 it is called, with what, and what happens to the result), not its formula.
+The last section uses the real function.
 """
 
 from __future__ import annotations
@@ -309,3 +310,41 @@ def test_delistings_that_contradict_the_data_are_rejected():
         _run(ds, {}, delistings={"TYPO": Delisting(ds.index[1], 0.0)})
     with pytest.raises(BacktestError, match="still has prices up to 2022-01-05"):
         _run(ds, {}, delistings={"AAA": Delisting(ds.index[1], 0.0)})
+
+
+# ------------------------------------------------- with the real settlement_cash
+@pytest.mark.parametrize(
+    ("quantity", "final_equity"),
+    [
+        # Buy 100 at 50: cash 10,000 - 5,000 = 5,000. The last close is 40 and
+        # holders get half of it, 20 a share: 5,000 + 2,000.
+        (100, 7_000.0),
+        # Short 100 at 50: cash 10,000 + 5,000 = 15,000. Closing the short
+        # costs 20 a share: 15,000 - 2,000.
+        (-100, 13_000.0),
+    ],
+)
+def test_final_equity_by_hand_long_and_short(quantity, final_equity):
+    ds = _dataset({"DEAD": [50, 50, 40, NAN, NAN], "LIVE": [10.0] * 5})
+    result = _run(
+        ds, {0: [("DEAD", quantity)]}, delistings={"DEAD": Delisting(ds.index[2], -0.5)}
+    )
+    # At the last close of 40, the long has lost 1,000 and the short has made 1,000.
+    assert result.equity_curve.iloc[2] == 10_000 - quantity * 10
+    assert result.final_equity == pytest.approx(final_equity)
+    assert result.metadata["n_held_delisted_at_end"] == 0
+
+
+def test_held_with_its_last_trade_on_the_final_bar_is_counted_not_settled():
+    ds = _dataset({"DEAD": [50, 50, 40], "SOLD": [50, 50, 40], "LIVE": [10.0] * 3})
+    script = {0: [("DEAD", 100), ("LIVE", 10)]}
+    base = _run(ds, script)
+    final = Delisting(ds.index[2], -1.0)
+    result = _run(ds, script, delistings={"DEAD": final, "SOLD": final})
+    assert result.equity_curve.equals(base.equity_curve)  # still at its last price
+    assert result.metadata["n_held_delisted_at_end"] == 1  # SOLD was never held
+    assert result.metadata["n_settlements"] == 0
+    assert "n_held_delisted_at_end" not in base.metadata
+    # Trading beyond the end of the data is not dying on its last bar.
+    later = _run(ds, script, delistings={"DEAD": Delisting("2022-03-01", -1.0)})
+    assert later.metadata["n_held_delisted_at_end"] == 0

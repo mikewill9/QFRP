@@ -547,7 +547,7 @@ def test_format_ledger(synth, tracker):
     text = format_ledger(ledger_frame(tracker), k=1)
     header, row = text.splitlines()
     assert header.split() == [
-        "date", "name", "factor", "period", "mode", "n", "p", "adj_p", "verdict", "gross",
+        "date", "name", "factor", "period", "delisting_return", "mode", "n", "p", "adj_p", "verdict", "gross",
         "1x", "2x", "3x", "commit", "dirty", "sec", "status",
     ]  # fmt: skip
     assert "reversal_test" in row and "st_reversal" in row and "completed" in row

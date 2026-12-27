@@ -140,6 +140,21 @@ def test_run_config_same_numbers_with_parallel_shuffles(synthetic_runner, tmp_pa
     _assert_matches_golden(json.loads(Path(path).read_text()), GOLDEN["st_reversal"])
 
 
+def test_run_config_drops_dead_scores_before_normalizing(synthetic_runner, synth, tmp_path, monkeypatch):
+    """The hook for WORKBENCH_TODO.md part F: raw scores and closes, full history."""
+    seen = []
+
+    def spy(scores, close):
+        seen.append((scores, close))
+        return scores
+
+    monkeypatch.setattr(synthetic_runner, "drop_dead_scores", spy)
+    synthetic_runner.run_config("st_reversal", "synthetic_2021", 1, BASE_SEED, tmp_path)
+    ((scores, close),) = seen
+    assert scores.equals(PRICE_FACTOR_BUILDERS["st_reversal"]().compute(synth))
+    assert close.equals(synth.close)
+
+
 def test_script_still_exposes_the_names_the_app_and_tests_read():
     # app/api.py reads PERIODS off the script module.
     assert runner.PERIODS is PERIODS

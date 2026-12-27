@@ -88,3 +88,22 @@ def test_small_k_uses_the_2000_floor():
 def test_bad_inputs_raise_shuffles():
     with pytest.raises(ValueError, match="k must be at least 1"):
         shuffles_for_full_run(0)
+
+
+# Checkpoint workbench-cp4, part G. This example test was written by Claude Code.
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=">>> MICHAEL: delete this marker once count_hypotheses looks at delisting_return",
+)
+def test_a_different_delisting_return_is_a_different_hypothesis():
+    # The same test three times: assuming -30%, assuming worthless, and -30% again.
+    runs = pd.DataFrame(
+        [
+            ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", -0.3, "quick"),
+            ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", -1.0, "full"),
+            ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", -0.3, "full"),
+        ],
+        columns=["factor", "factor_params", "start", "end", "delisting_return", "mode"],
+    )
+    assert count_hypotheses(runs) == 2

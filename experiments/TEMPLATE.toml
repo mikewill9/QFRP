@@ -30,3 +30,11 @@ mode = "quick"
 # REQUIRED. One or two sentences, written before you run anything: what do
 # you expect to see, and why? The runner refuses to start while this is empty.
 hypothesis = ""
+
+# ONLY for data with delisted stocks whose final payout is unknown. The runner
+# asks for this when it is needed and refuses it when it is not.
+# The ONE main assumption: 0.0 = holders got the last price, -1.0 = worthless.
+# It is part of the hypothesis: changing it later raises k by 1.
+# delisting_return = -0.3
+# Other values to try beside it. Logged, but they can never pass or raise k:
+# delisting_side_checks = [-1.0, 0.0]

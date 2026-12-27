@@ -11,6 +11,10 @@ The config is a small TOML file (see experiments/TEMPLATE.toml):
     mode       = "quick"              # "quick" = 200 shuffles, "full" = grows with k
     hypothesis = "One sentence: what I expect to see, and why."
 
+Two more fields, delisting_return and delisting_side_checks, are only for data
+with delisted stocks. The real price cache has none, so this script passes none
+and refuses a config that has them.
+
 What happens: the real long/short backtest runs with no costs (gross) and
 at 1x/2x/3x costs, then the shuffled backtests run with no costs, and the
 p-value compares gross with gross. The run is written to

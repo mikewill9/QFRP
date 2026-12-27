@@ -107,6 +107,7 @@ from quantlab.backtest.pipeline import (
     SHORT_FRAC,
     SPREAD_BPS,
     TICKERS,
+    drop_dead_scores,
     normalization,
     run_ls_backtest,
 )
@@ -177,7 +178,8 @@ def run_config(
 
     # Factor computed on the full warm history, then trimmed to the window,
     # so every period sees identical scores on shared dates.
-    full = normalization().transform(PRICE_FACTOR_BUILDERS[factor]().compute(warm))
+    raw = drop_dead_scores(PRICE_FACTOR_BUILDERS[factor]().compute(warm), warm.close)
+    full = normalization().transform(raw)
     zscores = full.loc[ds.index]
 
     # --- real backtest: gross (for the p-value) and 1x/2x/3x (cost stress test) ---

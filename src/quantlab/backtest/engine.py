@@ -22,6 +22,10 @@ whose prices end with no delistings entry raises instead of being carried at
 a stale price. A gap where prices come back later is a halt: the position is
 kept at its old mark and orders are skipped until trading resumes.
 
+A stock whose last trade is on the final bar would be settled on the bar
+after it, which does not exist. If it is still held it keeps its last price,
+and ``metadata["n_held_delisted_at_end"]`` counts it.
+
 The volatility estimate a fill "knows" at bar ``t`` is precomputed with a
 one-bar shift, so it uses data through ``t-1`` only; participation caps and
 impact use the fill bar's own volume, the standard daily-bar treatment.
@@ -228,6 +232,11 @@ class BacktestEngine:
         if self.delistings:
             metadata["n_settlements"] = len(portfolio.ledger.settlements)
             metadata["n_cancelled_delisted"] = n_cancelled
+            metadata["n_held_delisted_at_end"] = sum(
+                portfolio.position(sym) != 0.0
+                for sym in self._settle_at.get(n_t, ())  # settled after the data ends ...
+                if self.delistings[sym].last_trade_date.normalize() <= index[-1].normalize()
+            )  # ... and not still trading then
         logger.info(
             "backtest complete: %d bars, %d fills, final equity %.2f",
             n_t, n_fills, equity[-1],

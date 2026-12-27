@@ -23,6 +23,12 @@ Rules this module enforces:
   ``shuffles_for_full_run(k)``, where k counts this run too, and nothing
   after that point can change it. Adding shuffles because a result looks
   close would be a way of trying again until it passes.
+- **One main delisting assumption.** When the data has delisted stocks with
+  an unknown outcome, the config must name the one ``delisting_return`` the
+  verdict is about. It is part of the hypothesis, so changing it later is a
+  new one. ``delisting_side_checks`` lists other values in advance: they are
+  logged with the run, can never pass, and do not raise k. A return the data
+  knows is never replaced by either.
 - **No downloads.** The dataset is passed in (tests pass the synthetic
   market); the script loads real prices from the local cache only.
 
@@ -57,6 +63,7 @@ import numpy as np
 import pandas as pd
 
 from quantlab.analytics import significance
+from quantlab.backtest.delisting import DelistedStock, Delisting
 from quantlab.backtest.permutation import (
     COST_MULTIPLIERS,
     DEFAULT_BASE_SEED,
@@ -65,7 +72,12 @@ from quantlab.backtest.permutation import (
     null_distribution,
     rebalance_dates,
 )
-from quantlab.backtest.pipeline import PRICE_FACTOR_BUILDERS, normalization, run_ls_backtest
+from quantlab.backtest.pipeline import (
+    PRICE_FACTOR_BUILDERS,
+    drop_dead_scores,
+    normalization,
+    run_ls_backtest,
+)
 from quantlab.data.dataset import MarketDataset
 from quantlab.exceptions import BacktestError, CacheIncompleteError, ConfigError
 from quantlab.research.experiments import ExperimentTracker
@@ -80,9 +92,11 @@ __all__ = [
     "PASS_BELOW",
     "QUICK_SHUFFLES",
     "SCREEN_ONLY",
+    "SIDE_CHECK_ONLY",
     "TOO_FEW_SHUFFLES",
     "ExperimentConfig",
     "ExperimentResult",
+    "SideCheck",
     "cache_error_message",
     "count_ledger_hypotheses",
     "format_ledger",
@@ -111,6 +125,7 @@ PASS_BELOW = 0.05
 FAIL_ABOVE = 0.20
 
 SCREEN_ONLY = "SCREEN ONLY, cannot confirm"
+SIDE_CHECK_ONLY = "SIDE CHECK, cannot confirm"
 TOO_FEW_SHUFFLES = "too few shuffles"
 
 # The ledger lives inside the repo (and is committed) so the count of
@@ -119,7 +134,17 @@ LEDGER_SUBDIR = Path("results") / "experiments"
 
 UNRECORDED_HYPOTHESIS = "(not recorded: run before the ledger existed)"
 
-CONFIG_FIELDS = ("name", "factor", "period", "start", "end", "mode", "hypothesis")
+CONFIG_FIELDS = (
+    "name",
+    "factor",
+    "period",
+    "start",
+    "end",
+    "mode",
+    "hypothesis",
+    "delisting_return",
+    "delisting_side_checks",
+)
 
 LEDGER_COLUMNS = [
     "date",
@@ -129,6 +154,7 @@ LEDGER_COLUMNS = [
     "period",
     "start",
     "end",
+    "delisting_return",
     "mode",
     "n_shuffles",
     "p_value",
@@ -158,6 +184,10 @@ class ExperimentConfig:
     ``period`` is the named period key when the window is one of ``PERIODS``
     (also when it was written as matching start/end dates), otherwise
     ``"{start}_{end}"``.
+
+    ``delisting_return`` is the main assumption for stocks whose delisting
+    outcome is unknown (None if the config gives none; there is no default
+    value). ``delisting_side_checks`` are the other values to log beside it.
     """
 
     name: str
@@ -167,6 +197,40 @@ class ExperimentConfig:
     period: str
     mode: str
     hypothesis: str
+    delisting_return: float | None = None
+    delisting_side_checks: tuple[float, ...] = ()
+
+
+def _delisting_number(value: Any, key: str) -> float:
+    """A delisting return from the config: a finite number, at least -1.0."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ConfigError(f"config field {key!r} takes numbers such as -0.3, got {value!r}")
+    if not math.isfinite(value) or value < -1.0:
+        raise ConfigError(
+            f"config field {key!r}: a delisting return must be finite and at least -1.0 "
+            f"(worthless), got {value!r}"
+        )
+    return float(value) + 0.0  # + 0.0 turns -0.0 into 0.0, so both are logged the same
+
+
+def _delisting_fields(raw: Mapping[str, Any]) -> tuple[float | None, tuple[float, ...]]:
+    """(main assumption, side checks) from the config."""
+    main = None
+    if "delisting_return" in raw:
+        main = _delisting_number(raw["delisting_return"], "delisting_return")
+    listed = raw.get("delisting_side_checks", [])
+    if not isinstance(listed, list | tuple):
+        raise ConfigError("config field 'delisting_side_checks' must be a list, e.g. [-1.0, 0.0]")
+    side = tuple(_delisting_number(value, "delisting_side_checks") for value in listed)
+    if side and main is None:
+        raise ConfigError(
+            "'delisting_side_checks' needs a 'delisting_return': name the one main assumption"
+        )
+    if len({main, *side}) != len(side) + 1:
+        raise ConfigError(
+            "'delisting_side_checks' must not repeat a value or contain the main 'delisting_return'"
+        )
+    return main, side
 
 
 def _required_text(raw: Mapping[str, Any], key: str) -> str:
@@ -234,6 +298,7 @@ def parse_config(raw: Mapping[str, Any]) -> ExperimentConfig:
         # The same window always gets the same label, however it was written.
         named = [key for key, window in PERIODS.items() if window == (start, end)]
         period = named[0] if named else f"{start}_{end}"
+    delisting_return, side_checks = _delisting_fields(raw)
 
     return ExperimentConfig(
         name=name,
@@ -243,6 +308,8 @@ def parse_config(raw: Mapping[str, Any]) -> ExperimentConfig:
         period=period,
         mode=mode,
         hypothesis=hypothesis.strip(),
+        delisting_return=delisting_return,
+        delisting_side_checks=side_checks,
     )
 
 
@@ -481,6 +548,7 @@ def format_ledger(frame: pd.DataFrame, *, k: int, show_hypothesis: bool = False)
             "name": frame["name"].astype(str),
             "factor": frame["factor"].astype(str),
             "period": frame["period"].astype(str),
+            "delisting_return": [_cell(v, "g") for v in frame["delisting_return"]],
             "mode": frame["mode"].astype(str),
             "n": [_cell(v, ".0f") for v in frame["n_shuffles"]],
             "p": [_cell(v, ".4f") for v in frame["p_value"]],
@@ -514,6 +582,16 @@ def format_ledger(frame: pd.DataFrame, *, k: int, show_hypothesis: bool = False)
 # The run
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
+class SideCheck:
+    """The same experiment under another delisting assumption. Never a verdict."""
+
+    delisting_return: float
+    sharpe_gross: float
+    p_value: float
+    n_shuffles: int
+
+
+@dataclass(frozen=True)
 class ExperimentResult:
     """What one experiment produced. ``format_report`` turns it into text."""
 
@@ -537,6 +615,9 @@ class ExperimentResult:
     workers: int
     seconds: float
     warnings: list[str] = field(default_factory=list)
+    n_delisted: int = 0
+    n_delisted_unknown: int = 0
+    side_checks: list[SideCheck] = field(default_factory=list)
 
 
 def _window(dataset: MarketDataset, config: ExperimentConfig, factor: Factor) -> MarketDataset:
@@ -559,6 +640,77 @@ def _window(dataset: MarketDataset, config: ExperimentConfig, factor: Factor) ->
             "window later; otherwise the first part of the test would silently have no scores."
         )
     return ds
+
+
+def _delisted_in_window(
+    delistings: Mapping[str, DelistedStock], dataset: MarketDataset, ds: MarketDataset
+) -> dict[str, DelistedStock]:
+    """The delisted stocks whose last trade is inside the window ``ds``.
+
+    The others cannot be settled in this window: they were gone before it
+    started or are still trading when it ends. Entries that contradict the
+    prices raise here, before anything is logged.
+    """
+    inside = {}
+    for symbol, stock in delistings.items():
+        if symbol not in dataset.close.columns:
+            raise ConfigError(f"delistings names a symbol outside the dataset: {symbol}")
+        priced = (dataset.open[symbol] > 0) | (dataset.close[symbol] > 0)  # NaN > 0 is False
+        later = priced.index[priced & (priced.index > stock.last_trade_date)]
+        if len(later):
+            raise ConfigError(
+                f"{symbol} is delisted after {stock.last_trade_date.date()} but still has "
+                f"prices up to {later[-1].date()}"
+            )
+        if ds.index[0] <= stock.last_trade_date.normalize() <= ds.index[-1]:
+            inside[symbol] = stock
+    return inside
+
+
+def _check_delisting_assumption(config: ExperimentConfig, n_unknown: int) -> None:
+    """Refuse a missing assumption, a pointless one, or one k cannot count yet."""
+    if n_unknown and config.delisting_return is None:
+        raise ConfigError(
+            f"refusing to run: {n_unknown} stock(s) stop trading in this window with an unknown "
+            "outcome. Name the one main assumption in the config, e.g. delisting_return = -0.3. "
+            "There is no default"
+        )
+    if config.delisting_return is None:
+        return
+    if not n_unknown:
+        raise ConfigError(
+            "refusing to run: the config has a delisting_return, but no stock stops trading in "
+            "this window with an unknown outcome, so it would change nothing. Remove it"
+        )
+    if not _count_sees_delisting_return():
+        raise ConfigError(
+            "refusing to run with a delisting_return: count_hypotheses does not count a different "
+            "delisting_return as a different hypothesis yet, so k would be too low. "
+            "WORKBENCH_TODO.md part G"
+        )
+
+
+def _count_sees_delisting_return() -> bool:
+    """Does count_hypotheses tell delisting assumptions apart?
+
+    Asked by trying it on five rows that differ only in delisting_return:
+    two blank, two at -0.3 and one at -1.0 are three hypotheses. So the
+    refusal above ends by itself once the function is right.
+
+    >>> MICHAEL: nothing to write here. The change goes in count_hypotheses
+    (WORKBENCH_TODO.md, part G).
+    """
+    row = dict.fromkeys(LEDGER_COLUMNS, "same")
+    returns = [math.nan, math.nan, -0.3, -0.3, -1.0]
+    probe = pd.DataFrame([{**row, "delisting_return": r} for r in returns], columns=LEDGER_COLUMNS)
+    return count_ledger_hypotheses(probe) == 3
+
+
+def _engine_delistings(
+    stocks: Mapping[str, DelistedStock], assumed_return: float | None
+) -> dict[str, Delisting] | None:
+    """What the engine gets: known returns as they are, unknown ones as assumed."""
+    return {s: stock.settled_at(assumed_return) for s, stock in stocks.items()} or None
 
 
 def _hypothesis_count(ledger: pd.DataFrame, candidate: Mapping[str, Any]) -> int:
@@ -610,6 +762,7 @@ def run_experiment(
     dataset: MarketDataset,
     tracker: ExperimentTracker,
     *,
+    delistings: Mapping[str, DelistedStock] | None = None,
     workers: int = 1,
     base_seed: int = DEFAULT_BASE_SEED,
     repo_dir: Path | str | None = None,
@@ -623,7 +776,18 @@ def run_experiment(
 
     ``dataset`` is the full price history (warm-up included); the factor is
     computed on all of it and then trimmed to the config's window, so a date
-    gets the same score whatever window is tested. ``workers`` spreads the
+    gets the same score whatever window is tested.
+
+    ``delistings`` says which stocks stop trading: symbol to
+    :class:`DelistedStock` (last trade date, and the return if it is known).
+    Unknown returns use ``config.delisting_return``, which is required when a
+    stock with an unknown outcome stops trading inside the window and refused
+    when none does. The real backtests and their shuffles get the same
+    delistings. Each side check is a gross backtest and ``QUICK_SHUFFLES``
+    shuffles under its own assumption, using the first shuffles of the main
+    run, so the assumption is the only thing that differs.
+
+    ``workers`` spreads the
     shuffles over processes without changing any number. ``repo_dir`` is the
     git checkout whose commit and dirty flag are logged. ``echo`` receives
     progress lines before the long part starts (the script passes ``print``).
@@ -638,6 +802,9 @@ def run_experiment(
     factor = build_factor(config.factor)
     params = _factor_params_text(factor)
     ds = _window(dataset, config, factor)
+    delisted = _delisted_in_window(delistings or {}, dataset, ds)
+    n_unknown = sum(stock.known_return is None for stock in delisted.values())
+    _check_delisting_assumption(config, n_unknown)
 
     warnings: list[str] = []
     commit, dirty = git_state(repo_dir, exclude=tracker.root)
@@ -664,6 +831,15 @@ def run_experiment(
         "n_symbols": ds.n_symbols,
         "source": "workbench",
     }
+    # Logged only when they apply, so a run without delistings is logged as before.
+    if delistings:
+        run_config["n_delisted"] = len(delisted)
+        run_config["n_delisted_unknown"] = n_unknown
+    if config.delisting_return is not None:
+        run_config["delisting_return"] = config.delisting_return
+    if config.delisting_side_checks:
+        run_config["delisting_side_checks"] = list(config.delisting_side_checks)
+        run_config["delisting_side_checks_label"] = SIDE_CHECK_ONLY
     ledger = ledger_frame(tracker)
     k = _hypothesis_count(ledger, run_config)
     needed = _positive_int(significance.min_shuffles_to_pass(k, PASS_BELOW), "min_shuffles_to_pass")
@@ -684,7 +860,8 @@ def run_experiment(
             )
 
     # Factor on the full history, then trimmed (same as run_permutations.py).
-    zscores = normalization().transform(factor.compute(dataset)).loc[ds.index]
+    raw_scores = drop_dead_scores(factor.compute(dataset), dataset.close)
+    zscores = normalization().transform(raw_scores).loc[ds.index]
     n_rebalances = len(rebalance_dates(zscores))
     if n_rebalances == 0:
         raise ConfigError(
@@ -700,21 +877,53 @@ def run_experiment(
         f"{config.name}: {config.factor} {config.start}..{config.end}, {config.mode} "
         f"({n} shuffles at k={k}, fixed now; {workers} worker(s))"
     )
+    if config.delisting_return is not None:
+        say(f"main delisting assumption: {config.delisting_return:g} (fixed now)")
+    for value in config.delisting_side_checks:
+        say(f"{SIDE_CHECK_ONLY}: delisting return {value:g}")
     for warning in warnings:
         say(f"WARNING: {warning}")
+    main_delistings = _engine_delistings(delisted, config.delisting_return)
     run = tracker.start_run(config.name, run_config)
     try:
-        sharpe_gross = float(run_ls_backtest(zscores, ds, frictionless=True).summary()["sharpe"])
+        gross = run_ls_backtest(zscores, ds, frictionless=True, delistings=main_delistings)
+        sharpe_gross = float(gross.summary()["sharpe"])
         costed = {
-            m: float(run_ls_backtest(zscores, ds, cost_multiplier=m).summary()["sharpe"])
+            m: float(
+                run_ls_backtest(zscores, ds, cost_multiplier=m, delistings=main_delistings)
+                .summary()["sharpe"]
+            )
             for m in COST_MULTIPLIERS
         }
-        null_sharpes, _ = null_distribution(zscores, ds, entropy, n, workers=workers)
+        # Before the long part: a side check that crashes should not cost a full run.
+        side_checks = [
+            _side_check(value, delisted, zscores, ds, entropy, workers)
+            for value in config.delisting_side_checks
+        ]
+        null_sharpes, _ = null_distribution(
+            zscores, ds, entropy, n, workers=workers, delistings=main_delistings
+        )
         p_value, n_dropped = significance.permutation_pvalue(sharpe_gross, null_sharpes)
         p_value = float(p_value)
         seconds = time.perf_counter() - t0
+        delisting_metrics: dict[str, float] = {}
+        if main_delistings:
+            held = int(gross.metadata["n_held_delisted_at_end"])
+            delisting_metrics["n_held_delisted_at_end"] = held
+            if held:
+                warnings.append(
+                    f"{held} stock(s) held at the end last traded on the final day of the window. "
+                    "They are counted at their last price, so what happened to them afterwards "
+                    "is not in this result (LIMITATIONS.md)"
+                )
+        for check in side_checks:
+            key = f"side_check[{check.delisting_return!r}]"
+            delisting_metrics[f"{key}.sharpe_gross"] = check.sharpe_gross
+            delisting_metrics[f"{key}.p_value"] = check.p_value
+            delisting_metrics[f"{key}.n_shuffles"] = check.n_shuffles
         run.log_metrics(
             {
+                **delisting_metrics,
                 "p_value": p_value,
                 "n_dropped": n_dropped,
                 "sharpe_gross": sharpe_gross,
@@ -753,7 +962,43 @@ def run_experiment(
         workers=workers,
         seconds=seconds,
         warnings=warnings,
+        n_delisted=len(delisted),
+        n_delisted_unknown=n_unknown,
+        side_checks=side_checks,
     )
+
+
+def _side_check(
+    assumed_return: float,
+    delisted: Mapping[str, DelistedStock],
+    zscores: pd.DataFrame,
+    ds: MarketDataset,
+    entropy: list[int],
+    workers: int,
+) -> SideCheck:
+    """Gross Sharpe and raw p with unknown delisting returns set to ``assumed_return``."""
+    delistings = _engine_delistings(delisted, assumed_return)
+    real = run_ls_backtest(zscores, ds, frictionless=True, delistings=delistings)
+    sharpe = float(real.summary()["sharpe"])
+    null, _ = null_distribution(
+        zscores, ds, entropy, QUICK_SHUFFLES, workers=workers, delistings=delistings
+    )
+    p_value, _ = significance.permutation_pvalue(sharpe, null)
+    return SideCheck(assumed_return, sharpe, float(p_value), QUICK_SHUFFLES)
+
+
+def _delisting_lines(result: ExperimentResult) -> list[str]:
+    """The report's line about delisted stocks (none if the window has none)."""
+    if not result.n_delisted:
+        return []
+    known = result.n_delisted - result.n_delisted_unknown
+    line = (
+        f"Delistings   {result.n_delisted} stock(s) stop trading in the window: "
+        f"{known} with a known return, {result.n_delisted_unknown} unknown"
+    )
+    if result.config.delisting_return is not None:
+        line += f", assumed {result.config.delisting_return:g} (the main assumption)"
+    return [line]
 
 
 def format_report(result: ExperimentResult) -> str:
@@ -773,6 +1018,7 @@ def format_report(result: ExperimentResult) -> str:
         f"Mode         {c.mode}: {result.n_shuffles} shuffles ({result.n_dropped} dropped as NaN), "
         f"{result.workers} worker(s), {result.seconds:.1f}s",
         f"Code         {code}",
+        *_delisting_lines(result),
         "",
         f"Gross Sharpe       {result.sharpe_gross:.3f}   (no costs; this is what the p-value tests)",
         f"Sharpe at costs    {costs}",
@@ -793,8 +1039,21 @@ def format_report(result: ExperimentResult) -> str:
             f"Verdict: {result.verdict}   (adjusted p below {PASS_BELOW} passes, "
             f"above {FAIL_ABOVE} fails, in between is inconclusive)"
         )
+    if result.side_checks:
+        lines.append("")
+        lines.extend(
+            f"{SIDE_CHECK_ONLY}: delisting return {s.delisting_return:g} gives gross Sharpe "
+            f"{s.sharpe_gross:.3f}, raw p {s.p_value:.4f} ({s.n_shuffles} shuffles)"
+            for s in result.side_checks
+        )
+        lines.append("")
+    universe = (
+        "the universe has delisted stocks, but nothing here checks how it was chosen"
+        if result.n_delisted
+        else "survivors-only universe (today's large caps)"
+    )
     lines.append(
-        "Caveat: survivors-only universe (today's large caps). Beating the shuffles "
+        f"Caveat: {universe}. Beating the shuffles "
         "means the signal beat luck, not that the data was fair."
     )
     return "\n".join(lines)

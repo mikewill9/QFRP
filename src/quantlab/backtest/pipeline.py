@@ -71,6 +71,7 @@ __all__ = [
     "SPREAD_BPS",
     "TICKERS",
     "TOLERANCE",
+    "drop_dead_scores",
     "make_execution",
     "normalization",
     "run_ls_backtest",
@@ -122,6 +123,22 @@ PRICE_FACTOR_BUILDERS: dict[str, Callable[[], Factor]] = {
 # run_permutations.py grid are built from this dict).
 for _name, _builder in PRICE_FACTOR_BUILDERS.items():
     register_factor(_name, _builder)
+
+
+# ---------------------------------------------------------------------------
+# Checkpoint workbench-cp4, part F: Michael writes this by hand. Until then it
+# returns the scores unchanged, so nothing that calls it behaves differently.
+# ---------------------------------------------------------------------------
+def drop_dead_scores(scores: WideFrame, close: WideFrame) -> WideFrame:
+    """Remove the score of every stock that has no close price that day.
+
+    ``scores`` are raw factor scores (before :func:`normalization`) and
+    ``close`` the close prices, both dates x symbols. A stock with no close
+    price on a date gets no score (NaN) on that date. It keeps its score on
+    its last trading day. All other scores are unchanged.
+    """
+    # >>> MICHAEL: write this by hand (WORKBENCH_TODO.md, part F)
+    return scores
 
 
 def normalization() -> SignalPipeline:
