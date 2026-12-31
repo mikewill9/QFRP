@@ -668,7 +668,7 @@ def _delisted_in_window(
 
 
 def _check_delisting_assumption(config: ExperimentConfig, n_unknown: int) -> None:
-    """Refuse a missing assumption, a pointless one, or one k cannot count yet."""
+    """Refuse a missing assumption, a pointless one, or one k would not count."""
     if n_unknown and config.delisting_return is None:
         raise ConfigError(
             f"refusing to run: {n_unknown} stock(s) stop trading in this window with an unknown "
@@ -694,11 +694,10 @@ def _count_sees_delisting_return() -> bool:
     """Does count_hypotheses tell delisting assumptions apart?
 
     Asked by trying it on five rows that differ only in delisting_return:
-    two blank, two at -0.3 and one at -1.0 are three hypotheses. So the
-    refusal above ends by itself once the function is right.
-
-    >>> MICHAEL: nothing to write here. The change goes in count_hypotheses
-    (WORKBENCH_TODO.md, part G).
+    two blank, two at -0.3 and one at -1.0 are three hypotheses. It does
+    since workbench-cp4 (WORKBENCH_TODO.md, part G), so the refusal above no
+    longer triggers. The check stays as a safeguard: if a later change broke
+    this, k would be too low without anyone noticing.
     """
     row = dict.fromkeys(LEDGER_COLUMNS, "same")
     returns = [math.nan, math.nan, -0.3, -0.3, -1.0]

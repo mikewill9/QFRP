@@ -1,4 +1,9 @@
-"""drop_dead_scores: written by hand by Michael (WORKBENCH_TODO.md, part F)."""
+"""Tests for drop_dead_scores (WORKBENCH_TODO.md, part F).
+
+The first test was written by Claude Code: the worked example from
+WORKBENCH_TODO.md. The halt test is Michael's: case and skeleton from Claude
+chat, scores and expected values from Michael. AI_USAGE.md has the details.
+"""
 
 from __future__ import annotations
 
@@ -6,7 +11,6 @@ import numpy as np
 import pandas as pd
 
 from quantlab.backtest.pipeline import drop_dead_scores
-
 
 
 def test_a_dead_stock_has_no_score_after_its_last_trading_day():

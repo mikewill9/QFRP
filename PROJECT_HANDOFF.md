@@ -32,8 +32,8 @@ The long-term goal is to demonstrate:
 
 Completed checkpoints:
 
-- Workbench CP4 (in progress): the workbench is ready for delisted stocks.
-  Part 1 is built; Part 2 (Michael's) is not. See "Workbench checkpoint 4".
+- Workbench CP4: the workbench is ready for delisted stocks. Part 2,
+  Michael's part, is done too. Not merged yet. See "Workbench checkpoint 4".
 - Workbench CP3: the backtester handles stocks that stop trading. Part 2,
   Michael's function `settlement_cash`, is done too. See "Workbench checkpoint 3" below.
 - Workbench CP2: a full run's shuffle count grows with k, and the ledger
@@ -56,9 +56,11 @@ Completed checkpoints:
 - Checkpoint 2: research subsystem
 - Checkpoint 1: initial quantlab framework
 
-Latest state (2026-12-26): branch `workbench-cp4`, cut from master at
+Latest state (2026-12-30): branch `workbench-cp4`, cut from master at
 38ccb34. `workbench-cp3` is merged: master and origin/master were both at
-38ccb34 when cp4 started. Use `git log` for anything after that.
+38ccb34 when cp4 started. Part 1 is commits 6bb3120 (code) and 83d105e
+(docs); Part 2 is add6b4e and b16278a. Still to do: push, review and merge
+to master. Use `git log` for anything after that.
 
 Before that: branch `workbench-cp3`, cut from master at
 b473147. `workbench-cp2` is merged into master. Part 1 is commits 1d5e284
@@ -102,9 +104,8 @@ Do not rely on previous chat history.
 
 - Python 3.14 virtual environment at `.venv` (not committed)
 - Install with: `pip install -e ".[dev]"`
-- Validate with: `python -m pytest` (776 passed and 2 xfailed, as of
-  2026-12-26 on the Mac, where the real cache is present; the xfails are the
-  example tests for cp4 Part 2; cp3 ended at 747 passed),
+- Validate with: `python -m pytest` (780 passed, as of 2026-12-30 on
+  the Mac, where the real cache is present; cp3 ended at 747 passed),
   `ruff check src scripts`, `mypy` (75 source files).
   `ruff check tests` reports 5 findings in tests/test_batch.py and
   tests/test_claims.py that predate workbench-cp1.
@@ -920,7 +921,8 @@ file.
 - A run that crashes after its backtests start is kept with status
   `failed` and is not counted toward k.
 - Two runs are the same hypothesis when `factor`, `factor_params`,
-  `start` and `end` all match. Parameters are part of the identity
+  `start` and `end` all match (since cp4, `delisting_return` as well).
+  Parameters are part of the identity
   because re-tuning a window under the same name is a new hypothesis.
 - **History imported: 55 entries.** The 50 files in
   `results/permutations/` plus the 5 `roll_spread` files found in
@@ -1106,7 +1108,7 @@ Its two open items (factors scoring dead stocks, and `run_experiment` not
 taking delistings) are what checkpoint 4 is about.
 
 
-## Workbench checkpoint 4 (workbench-cp4, Part 2 pending)
+## Workbench checkpoint 4 (workbench-cp4, done, not merged yet)
 
 Goal: the workbench is ready for delisted stocks. Made-up data only: nothing
 was downloaded, no run was added to the ledger, and k is still 56.
@@ -1119,7 +1121,7 @@ The rule (decided 2026-12-26):
   but can never pass, and they do not raise k.
 - Changing the main assumption later is a new hypothesis: k goes up by 1.
 
-Part 1 (Claude Code):
+Part 1 (Claude Code, done, 6bb3120):
 
 - Config: optional `delisting_return` and `delisting_side_checks` (a list).
   There is no default. `delisting_return` is required when a stock with an
@@ -1142,27 +1144,40 @@ Part 1 (Claude Code):
   halted made-up markets, both the runner and `run_permutations.py`) are
   identical to the code at 38ccb34.
 
-Part 2 (Michael, not written yet; WORKBENCH_TODO.md parts F and G):
+Part 2 (Michael, done; WORKBENCH_TODO.md parts F and G keep the
+explanation):
 
-- F. `drop_dead_scores(scores, close)` in `pipeline.py`. The stub returns the
-  scores unchanged. On the real cache the rule changes no score of any of
-  the 11 factors, because no stock on that list stops trading.
-- G. `count_hypotheses` must treat a different `delisting_return` as a
-  different hypothesis. Until it does, `run_experiment` refuses any run with
-  a `delisting_return`. The refusal ends by itself once the function is right.
+- F (add6b4e). `drop_dead_scores(scores, close)` in `pipeline.py`: a stock
+  with no close price on a date has no score on that date. On the real cache
+  the rule changes no score of any of the 11 factors, because no stock on
+  that list stops trading. Plus a test for a stock that is halted and comes
+  back.
+- G (b16278a). `count_hypotheses` treats a different `delisting_return` as a
+  different hypothesis, and two blanks as the same one. Plus a test for the
+  blanks. `run_experiment` still checks this before any run with a
+  `delisting_return` and refuses if it is not so. That check now always
+  passes and is kept as a safeguard.
 
-**Do not write either one for him.** Give one hint at a time if he is stuck.
+AI_USAGE.md says who did which part. **Do not rewrite these bodies or test
+values.**
 
-Open item (undecided): does testing an old factor again on a universe with
-delisted stocks count as a new hypothesis? As built, it raises k only if the
-run has a `delisting_return`. Decide this before the first real run.
+Open items:
+
+- Undecided: does testing an old factor again on a universe with delisted
+  stocks count as a new hypothesis? As built, it raises k only if the run
+  has a `delisting_return`. Decide this before the first real run.
+- Not fixed yet: a stock with an unknown outcome whose last trade is on the
+  window's final day still requires a `delisting_return`, which raises k
+  although it cannot change the result (settlement happens on the next bar,
+  and there is none).
 
 
 # Current Development Stage
 
 The current focus is the research workbench. Checkpoint workbench-cp4,
-described just above, has Part 1 built. Still to do: Michael's parts F and G,
-then review and merge. workbench-cp3 is merged.
+described just above, is done: Part 1 and Michael's parts F and G are
+written. Still to do: push, review and merge to master. workbench-cp3 is
+merged.
 
 What comes after cp4 has not been chosen. The remaining candidates in
 docs/research_roadmap.md section 4 are a point-in-time universe with

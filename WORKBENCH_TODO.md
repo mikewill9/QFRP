@@ -1,17 +1,17 @@
 # Research workbench: Michael's parts
 
-**To do now (checkpoint workbench-cp4): parts F and G.** Everything below them (parts A to E) is done and merged to master.
+**Nothing left to write.** Parts F and G (checkpoint workbench-cp4) are done. cp4 still needs to be pushed, reviewed and merged to master. Parts A to E are done and merged to master.
 
-| Part | What | Where | Example test (strict xfail) |
-|---|---|---|---|
-| F | `drop_dead_scores` | `src/quantlab/backtest/pipeline.py` | `tests/test_drop_dead_scores.py` |
-| G | a change to `count_hypotheses` | `src/quantlab/analytics/significance.py` | the last test in `tests/test_significance_workbench.py` |
+| Part | What | Where | Tests | Status |
+|---|---|---|---|---|
+| F | `drop_dead_scores` | `src/quantlab/backtest/pipeline.py` | `tests/test_drop_dead_scores.py` | done, add6b4e |
+| G | a change to `count_hypotheses` | `src/quantlab/analytics/significance.py` | the last two tests in `tests/test_significance_workbench.py` | done, b16278a |
 
-They do not depend on each other, so do them in either order. "Strict xfail" means the example test is expected to fail now, and the suite complains when it starts passing. That is your signal to delete the marker.
+The xfail markers are gone. The sections below are the original instructions, kept as the record of what each part had to do and why. AI_USAGE.md records who did what.
 
 ---
 
-## F. drop_dead_scores(scores, close)
+## F. drop_dead_scores(scores, close) (done, add6b4e)
 
 Where: `src/quantlab/backtest/pipeline.py`, at the `>>> MICHAEL` note. It is already called in the two places that need it (`run_experiment` and `scripts/run_permutations.py`), on the raw factor scores, before normalization. For now it hands the scores back unchanged.
 
@@ -40,7 +40,7 @@ A second stock, LIVE, has a price every day, so none of its scores change. This 
 
 ---
 
-## G. count_hypotheses: a different delisting_return is a different hypothesis
+## G. count_hypotheses: a different delisting_return is a different hypothesis (done, b16278a)
 
 Where: your own function in `src/quantlab/analytics/significance.py`. Claude Code has not touched it. The docstring lists what makes two runs the same, so update that too.
 

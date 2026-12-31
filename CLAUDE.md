@@ -82,8 +82,8 @@ A simpler correct model is better than a complicated unreliable one.
 
 ## Current Development Stage
 
-The current focus is the research workbench (checkpoints workbench-cp1 and
-workbench-cp2, Dec 2026, both done): one command takes a small config file,
+The current focus is the research workbench (checkpoints workbench-cp1 to
+workbench-cp4, Dec 2026, all done): one command takes a small config file,
 runs the backtest plus the permutation test, and logs the run permanently.
 
 Checkpoint workbench-cp3 (Dec 2026) makes the backtester handle stocks that
@@ -91,10 +91,11 @@ stop trading. Part 1 (Claude Code) and Part 2 (Michael's `settlement_cash`)
 are both done and merged.
 
 Checkpoint workbench-cp4 (Dec 2026) makes the workbench ready for delisted
-stocks. Part 1 (Claude Code) is built. Part 2 is Michael's and is not written
-yet: `drop_dead_scores` in `backtest/pipeline.py`, and a change to
+stocks. Part 1 (Claude Code) and Part 2 (Michael) are both done. Part 2 is
+`drop_dead_scores` in `backtest/pipeline.py`, and a change to
 `count_hypotheses` so that a different `delisting_return` is a different
-hypothesis (WORKBENCH_TODO.md parts F and G). Do not write them for him.
+hypothesis (WORKBENCH_TODO.md parts F and G). The branch still needs push,
+review and merge to master.
 
 - `scripts/run_experiment.py <config.toml>` and the logic behind it in
   `src/quantlab/backtest/workbench.py`
@@ -109,10 +110,11 @@ checkpoint after cp4 is not chosen yet; the candidates are in
 docs/research_roadmap.md section 4.
 
 Part of the workbench is Michael's own work and must stay that way. The
-cp1, cp2 and cp3 parts are finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
+cp1 to cp4 parts are finished (WORKBENCH_TODO.md has the status, AI_USAGE.md records who did
 which part): `count_hypotheses`, `min_shuffles_to_pass` and
 `shuffles_for_full_run` in `analytics/significance.py`, `settlement_cash` in
-`backtest/delisting.py`, the `FiftyTwoWeekHigh` factor in
+`backtest/delisting.py`, `drop_dead_scores` in `backtest/pipeline.py`, the
+`FiftyTwoWeekHigh` factor in
 `research/factors/high_52w.py`, and his first experiment config,
 `experiments/high_52w_2005_2024.toml`. Do not rewrite those bodies, their
 test values, the config or its ledger entry, even partially. On any

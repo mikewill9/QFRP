@@ -6,8 +6,14 @@ the worked example from WORKBENCH_TODO.md turned into a test. The next
 four are Michael's: skeletons from Claude chat, values worked out by hand.
 
 shuffles_for_full_run (part D): the k = 56 test was written by Claude
-Code. The last two are Michael's, adapted from his own earlier tests with
-guidance from Claude chat. AI_USAGE.md has the details.
+Code. The next two are Michael's, adapted from his own earlier tests with
+guidance from Claude chat.
+
+count_hypotheses and delisting_return (part G): the first of the last two
+tests was written by Claude Code. The blanks test is Michael's: case and
+skeleton from Claude chat, values and expected count from Michael. The
+blank-column line in two of the older tests came from Claude chat.
+AI_USAGE.md has the details.
 """
 
 from __future__ import annotations
@@ -93,7 +99,8 @@ def test_bad_inputs_raise_shuffles():
         shuffles_for_full_run(0)
 
 
-# Checkpoint workbench-cp4, part G. This example test was written by Claude Code.
+# Checkpoint workbench-cp4, part G. This example test was written by Claude Code,
+# the blanks test after it by Michael (skeleton from Claude chat).
 def test_a_different_delisting_return_is_a_different_hypothesis():
     # The same test three times: assuming -30%, assuming worthless, and -30% again.
     runs = pd.DataFrame(

@@ -43,6 +43,18 @@ Michael wrote the core statistical functions by hand: the within-date shuffle, t
 
 - Research workbench checkpoint workbench-cp4, Part 1 (branch workbench-cp4): making the experiment runner ready for delisted stocks. Claude Code wrote the delisting_return and delisting_side_checks config fields, the DelistedStock class, passing delistings through run_experiment, the side checks, the delisting_return ledger column, the refusal while count_hypotheses does not know about delisting_return, and the report lines (src/quantlab/backtest/workbench.py, delisting.py); the count of stocks held at the end that last traded on the final bar (engine.py); their tests (tests/test_workbench_delistings.py, and additions to tests/test_backtest_delisting.py, tests/test_backtest_permutation.py and tests/test_backtest_workbench.py), including an engine test with hand-computed final equity that uses Michael's settlement_cash; and the doc updates. For Part 2, Claude Code wrote the drop_dead_scores stub, its docstring and the two calls to it, one example test each for drop_dead_scores and the count_hypotheses change (tests/test_drop_dead_scores.py, tests/test_significance_workbench.py), and WORKBENCH_TODO.md parts F and G. It did not write the body of drop_dead_scores and did not edit count_hypotheses. The specification was drafted by Claude chat. The rule (one main delisting assumption per experiment, side checks that never pass, k goes up when the main assumption changes) was proposed by Claude chat after Michael reasoned that k goes up when an assumption is not written down first, and Michael approved it.
 
+- Research workbench cp4, wrap-up (branch workbench-cp4): the edits that mark drop_dead_scores and the count_hypotheses change as written, in the docs and in comments and docstrings (src/quantlab/backtest/pipeline.py, src/quantlab/backtest/workbench.py, tests/test_drop_dead_scores.py, tests/test_significance_workbench.py, tests/test_workbench_delistings.py), written by Claude Code from Michael's notes. No function body or test value changed.
+
+## Research workbench cp4, Part 2: written by Michael, with skeletons and guidance from Claude chat
+
+drop_dead_scores in src/quantlab/backtest/pipeline.py (part F, commit add6b4e) and the change to count_hypotheses in src/quantlab/analytics/significance.py (part G, commit b16278a).
+
+- F, drop_dead_scores: Claude chat explained the True/False table and .where(), showed close.notna(), and gave a one-line skeleton with two blanks. Michael filled it in.
+- F, halt test: the case and the skeleton came from Claude chat, the scores and expected values from Michael.
+- G, count_hypotheses: Claude chat pointed to the line to change, and Michael wrote the new line. The docstring wording and the blank-column line added to two older tests came from Claude chat.
+- G, blanks test: the case and the skeleton came from Claude chat, the values and expected count from Michael.
+- Claude Code wrote the stub, the example tests and the instructions.
+
 ## Research workbench cp3, Part 2: written by Michael, with skeletons from Claude chat
 
 settlement_cash in src/quantlab/backtest/delisting.py (commit e923374).

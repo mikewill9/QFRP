@@ -192,8 +192,7 @@ Rules:
   It also registers the 11 catalog factors by name (§4.2 registry).
   `drop_dead_scores(scores, close)` is applied to raw factor scores, before
   `normalization()`, by the workbench and `scripts/run_permutations.py`: no
-  close price, no score. (Stub until Michael writes it: returns the scores
-  unchanged.)
+  close price, no score. A stock keeps its score on its last trading day.
 - Permutation test machinery (`permutation.py`), shared by
   `scripts/run_permutations.py` and the workbench: `PERIODS`, `DATA_END`,
   `COST_MULTIPLIERS`, `DEFAULT_BASE_SEED`; `rebalance_dates(zscores)` (read
@@ -239,8 +238,9 @@ Rules:
   - `delistings` maps symbol -> `DelistedStock`. Unknown outcomes use the
     config's `delisting_return` (the main assumption); known returns are
     never replaced. It is required when a stock with an unknown outcome has
-    its last trade inside the window, refused when none does, and refused
-    while `count_hypotheses` does not count it. Real and shuffled backtests
+    its last trade inside the window and refused when none does. As a
+    safeguard it is also refused if `count_hypotheses` ever stops counting a
+    different value as a different hypothesis. Real and shuffled backtests
     get the same delistings;
   - each value in `delisting_side_checks` is run gross with `QUICK_SHUFFLES`
     shuffles (the first ones of the main run) and logged as metrics of the
@@ -261,8 +261,8 @@ Rules:
   the dirty check). Logged per run: the config, the hypothesis, mode,
   `n_shuffles`, factor parameters, base seed, git commit, dirty flag, raw
   p, gross Sharpe, Sharpe at 1x/2x/3x, shuffles dropped and runtime. Two
-  runs are the same hypothesis when `factor`, `factor_params`, `start` and
-  `end` match. The ledger root is `results/experiments/`, tracked in git.
+  runs are the same hypothesis when `factor`, `factor_params`, `start`,
+  `end` and `delisting_return` match. The ledger root is `results/experiments/`, tracked in git.
 
 ### 4.4 portfolio (complete)
 

@@ -429,9 +429,9 @@ not agreed.
    price sources carry no delisted names (Appendix A lists the options).
    *(The backtester side was built in workbench-cp3: a dead stock's
    position is settled in cash. In workbench-cp4 the runner learned to take
-   delisted stocks, with one main delisting assumption per experiment. Two
-   parts of cp4 are still Michael's to write: factors must stop scoring dead
-   stocks, and k must count a changed assumption. The data is still missing.
+   delisted stocks, with one main delisting assumption per experiment.
+   Factors no longer score dead stocks, and k counts a changed assumption.
+   The data is still missing.
    Undecided: does testing an old factor again on such a universe count as a
    new hypothesis?)*
 2. **A full-mode shuffle count that scales with k.** *(Done in
@@ -452,7 +452,7 @@ not agreed.
 4. **Add rebalance frequency and costs to the hypothesis identity when
    they become configurable.** Today both are fixed in
    `backtest/pipeline.py`, and two runs are the same hypothesis when
-   factor, factor_params, start and end match. If either becomes a config
+   factor, factor_params, start, end and delisting_return match. If either becomes a config
    field without joining that identity, re-tuning it until something
    passes would not raise k. `count_hypotheses` is Michael's function, so
    that change is his to write.

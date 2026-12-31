@@ -1,9 +1,9 @@
 """The experiment runner with stocks that stop trading. Made-up prices only.
 
-count_hypotheses does not know about delisting_return until Michael changes
-it (WORKBENCH_TODO.md, part G), and run_experiment refuses a delisting_return
-until then. Tests that need such a run open that gate with ``gate_open``.
-They pass before and after his change.
+run_experiment refuses a delisting_return if count_hypotheses does not count
+it. It does since workbench-cp4 (WORKBENCH_TODO.md, part G), and the check
+stays as a safeguard. Tests that need such a run skip the check with
+``gate_open``, so they do not depend on count_hypotheses.
 """
 
 from __future__ import annotations

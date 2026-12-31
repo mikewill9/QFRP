@@ -126,8 +126,8 @@ for _name, _builder in PRICE_FACTOR_BUILDERS.items():
 
 
 # ---------------------------------------------------------------------------
-# Checkpoint workbench-cp4, part F: Michael writes this by hand. Until then it
-# returns the scores unchanged, so nothing that calls it behaves differently.
+# Checkpoint workbench-cp4, part F: completed by Michael (AI_USAGE.md records
+# who did which part). WORKBENCH_TODO.md explains what it does and why.
 # ---------------------------------------------------------------------------
 def drop_dead_scores(scores: WideFrame, close: WideFrame) -> WideFrame:
     """Remove the score of every stock that has no close price that day.
@@ -138,7 +138,7 @@ def drop_dead_scores(scores: WideFrame, close: WideFrame) -> WideFrame:
     its last trading day. All other scores are unchanged.
     """
     return scores.where(close.notna())
- 
+
 
 def normalization() -> SignalPipeline:
     """Per-date winsorize (1%/99%) then z-score: comparable cross-sectional scores."""
