@@ -12,6 +12,7 @@ guidance from Claude chat. AI_USAGE.md has the details.
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -36,6 +37,7 @@ def test_quick_and_full_run_of_the_same_config_count_once():
         ],
         columns=["factor", "factor_params", "start", "end", "mode"],
     )
+    runs["delisting_return"] = np.nan  # blank: no delisting assumption
     assert count_hypotheses(runs) == 3
 
 
@@ -59,6 +61,7 @@ def test_different_params_are_different_hypotheses():
         ],
         columns=["factor", "factor_params", "start", "end", "mode"],
     )
+    runs["delisting_return"] = np.nan  # blank: no delisting assumption
     assert count_hypotheses(runs) == 2
 
 
@@ -91,11 +94,6 @@ def test_bad_inputs_raise_shuffles():
 
 
 # Checkpoint workbench-cp4, part G. This example test was written by Claude Code.
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=">>> MICHAEL: delete this marker once count_hypotheses looks at delisting_return",
-)
 def test_a_different_delisting_return_is_a_different_hypothesis():
     # The same test three times: assuming -30%, assuming worthless, and -30% again.
     runs = pd.DataFrame(
@@ -103,6 +101,18 @@ def test_a_different_delisting_return_is_a_different_hypothesis():
             ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", -0.3, "quick"),
             ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", -1.0, "full"),
             ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", -0.3, "full"),
+        ],
+        columns=["factor", "factor_params", "start", "end", "delisting_return", "mode"],
+    )
+    assert count_hypotheses(runs) == 2
+
+
+def test_blank_matches_blank_but_not_zero():
+    runs = pd.DataFrame(
+        [
+            ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", np.nan, "quick"),  # no assumption
+            ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", np.nan, "full"),  # no assumption
+            ("momentum", MOMENTUM, "2015-01-01", "2019-12-31", 0, "full"),  # got the full last price
         ],
         columns=["factor", "factor_params", "start", "end", "delisting_return", "mode"],
     )

@@ -51,14 +51,14 @@ def bonferroni_adjust(p: float, k: int) -> float:
 # The experiment runner (quantlab.backtest.workbench) calls both.
 # ---------------------------------------------------------------------------
 def count_hypotheses(runs: pd.DataFrame) -> int:
-    """How many distinct hypotheses the ledger holds.
-
-    ``runs`` has one row per logged run, with (among others) the columns
-    ``factor``, ``factor_params``, ``start``, ``end`` and ``mode``. Two rows
-    are the same hypothesis when factor, factor_params, start and end all
-    match, so a quick run and a full run of the same config count once.
+    """``runs`` has one row per logged run, with (among others) the columns
+    ``factor``, ``factor_params``, ``start``, ``end``, ``delisting_return``
+    and ``mode``. Two rows are the same hypothesis when factor,
+    factor_params, start, end and delisting_return all match (two blanks
+    match each other), so a quick run and a full run of the same config
+    count once.
     """
-    columns = ["factor", "factor_params", "start", "end"]
+    columns = ["factor", "factor_params", "start", "end", "delisting_return"]
     unique = runs.drop_duplicates(subset=columns)
     return len(unique)
 
